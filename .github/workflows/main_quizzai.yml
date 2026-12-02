@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'QuizzAi/Backend/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/main_quizzai.yml'
   workflow_dispatch:
 
 jobs:
