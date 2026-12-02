@@ -1,20 +1,22 @@
-import requests
+import os
+from dotenv import load_dotenv
+from langchain_groq import ChatGroq
 
-API_KEY = "AIzaSyBZDSI3cOKh9uKRI0l5Ar9DYfj5AsioZ2g" # <= put your key here
+load_dotenv()
 
-if API_KEY.strip() == "" or "YOUR_" in API_KEY:
-    raise ValueError("Bro put your actual DeepSeek API key in the variable.")
 
-headers = {
-    "Authorization": f"Bearer {API_KEY}",
-    "Content-Type": "application/json"
-}
+def check_groq():
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
-url = "https://generativelanguage.googleapis.com"
+    if not api_key or "YOUR_" in api_key:
+        raise ValueError("Set GROQ_API_KEY in QuizzAi/Backend/.env before running check.py")
 
-try:
-    resp = requests.get(url, headers=headers)
-    print("Status Code:", resp.status_code)
-    print("Balance Info:", resp.json())
-except Exception as e:
-    print("Error checking balance:", e)
+    llm = ChatGroq(model=model, api_key=api_key, temperature=0)
+    resp = llm.invoke("Reply with 'Groq OK' and nothing else.")
+    print("Model:", model)
+    print("Response:", resp.content)
+
+
+if __name__ == "__main__":
+    check_groq()

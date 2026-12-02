@@ -1,139 +1,154 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Dict
-from crewai import Crew, Task, Agent
+from typing import Optional
+from pydantic import BaseModel
+
 from config import Config
-from utils.crew import agent_maneger
+from utils.llm_chain import llm_manager
 from utils.pdf_parser import extract_text
 from utils.sessions import session_manager
 import os
-import json
-import re
+
 app = FastAPI(
     title=Config.APP_NAME,
-    description="AI-powered question generation from PDFs",
-    version="0.1.0"
+    description="AI-powered question generation and study assistant from PDFs (LangChain + Groq)",
+    version="0.2.0",
 )
-
-
-def parse_agent_response(result: str):
-    
-    if isinstance(result, (dict, list)):
-        return result
-    if not isinstance(result, str):
-        raise ValueError("Agent response is not a string")
-
-    try:
-        return json.loads(result)
-    except Exception:
-        m = re.search(r'(\{[\s\S]*\}|\[[\s\S]*\])', result)
-        if m:
-            candidate = m.group(1)
-            try:
-                return json.loads(candidate)
-            except Exception:
-                candidate2 = candidate.replace("'", '"')
-                return json.loads(candidate2)
-        raise ValueError("Could not parse agent response as JSON")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=Config.get_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-from pydantic import BaseModel
+
 
 class ChatRequest(BaseModel):
     prompt: str
 
+
+class AnswerCheckRequest(BaseModel):
+    question: str
+    answer: str
+    question_type: Optional[str] = "short"
+
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "ok",
+        "app": Config.APP_NAME,
+        "provider": "groq",
+        "model": Config.GROQ_MODEL,
+        "groq_configured": bool(Config.GROQ_API_KEY),
+    }
+
+
 @app.post("/session")
-def new_session():
-    chat_id,data = session_manager.create_session()
-    return { "chat_id":chat_id , 
-            "crew_session_id": data["crew_session_id"],
-            "created_at": data["created_at"]
-            }
+def new_session(user_id: str = Query(default="anonymous")):
+    chat_id, data = session_manager.create_session(user_id=user_id)
+    return {
+        "chat_id": chat_id,
+        "session_id": data["session_id"],
+        "user_id": data["user_id"],
+        "created_at": data["created_at"],
+    }
 
-@app.get("/session/{chat_id}")
-def get_session_info(chat_id:str):
-    session = session_manager.get_session(chat_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-    else:
-        return session
-    
+
+@app.get("/sessions")
+def list_sessions(user_id: str = Query(default="anonymous")):
+    rows = session_manager.list_user_sessions(user_id)
+    return [
+        {
+            "chat_id": s["chat_id"],
+            "session_id": s["session_id"],
+            "pdfFilename": s["pdf_filename"],
+            "pdfUploaded": s["processed"],
+            "messages": [
+                {"text": m["content"], "isUser": m["role"] == "user"}
+                for m in s.get("messages", [])
+            ],
+            "created": s["created_at"],
+        }
+        for s in rows
+    ]
+
 @app.delete("/session/{chat_id}")
-def delte_session(chat_id:str):
+def delete_session(chat_id: str):
     session = session_manager.get_session(chat_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-    agent_maneger.clean_session(session["crew_session_id"])
     session_manager.delete_session(chat_id)
-    return {"message":"session deleted!!"}
-
-@app.post("/api/pdf/upload/{chat_id}")
-async def upload(chat_id:str , file: UploadFile = File(...)):
-    if not file.filename.endswith('.pdf'):
-        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+    return {"message": "Session deleted"}
 
 
-    session = session_manager.get_session(chat_id)
-    if not session:
-        return{"error": "Invalid session"}
-    
-    file_path = f"temp_{chat_id}.pdf"
-    with open(file_path,"wb") as f:
-        f.write(file.file.read())
-
-    text = extract_text(file_path)    
- 
-    session["pdf_text"]=text
-    session["processed"]=True
-
-    agent_maneger.add_to_context(session["crew_session_id"],text)
-    os.remove(file_path)
-    return {"message": "PDF processed & memory updated",
-            "text": text,
-            "filename":file.filename
-            }
-@app.post("/upload/{chat_id}")
-async def upload_pdf_to_session(chat_id:str, file:UploadFile=File(...)):
+async def _handle_pdf_upload(chat_id: str, file: UploadFile):
     session = session_manager.get_session(chat_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-    if not file.filename.endswith('.pdf'):
+
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+
+    content = await file.read()
+    if len(content) > Config.MAX_PDF_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"PDF exceeds maximum allowed size of {Config.MAX_PDF_SIZE // (1024 * 1024)}MB",
+        )
+
     temp_path = f"temp_{chat_id}.pdf"
     try:
-        
         with open(temp_path, "wb") as f:
-            content = await file.read()
             f.write(content)
-        
+
         pdf_text = extract_text(temp_path)
-        
-       
-        session_manager.update_session(chat_id, {
-            "pdf_text": pdf_text,
-            "pdf_filename": file.filename,
-            "processed": True
-        })
-        agent_maneger.add_to_context(session["crew_session_id"],pdf_text)
+        if not pdf_text.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="Could not extract text from PDF (the PDF may be empty or scanned images).",
+            )
+
+        chunks = llm_manager.chunk_text(pdf_text)
+        session_manager.update_session(
+            chat_id,
+            {
+                "pdf_text": pdf_text,
+                "pdf_filename": file.filename,
+                "chunks": chunks,
+                "processed": True,
+            },
+        )
+        llm_manager.set_pdf_chunks(chat_id, chunks)
+
         return {
-            "message": "PDF processed and memory updated",
-            "filename": file.filename
+            "message": "PDF processed and chunked",
+            "filename": file.filename,
+            "characters_extracted": len(pdf_text),
+            "chunks_created": len(chunks),
         }
+    except HTTPException:
+        raise
     except Exception as ex:
         raise HTTPException(status_code=500, detail=f"Error processing PDF: {str(ex)}")
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
-@app.post("/generate/{chat_id}")         
-def generate(chat_id:str ,typeof:str,count:int ):
 
+@app.post("/api/pdf/upload/{chat_id}")
+async def upload(chat_id: str, file: UploadFile = File(...)):
+    return await _handle_pdf_upload(chat_id, file)
+
+
+@app.post("/upload/{chat_id}")
+async def upload_pdf_to_session(chat_id: str, file: UploadFile = File(...)):
+    return await _handle_pdf_upload(chat_id, file)
+
+
+@app.post("/generate/{chat_id}")
+def generate(chat_id: str, typeof: str, count: int = 5):
     session = session_manager.get_session(chat_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -141,96 +156,66 @@ def generate(chat_id:str ,typeof:str,count:int ):
     if not session["processed"]:
         raise HTTPException(status_code=400, detail="No PDF uploaded for this session")
 
-
-    crew_id = session["crew_session_id"]
-
-    prompt=""
-    if typeof=="mcq":
-        prompt = f"Generate {count} Mcqs from the stored pdf content and given them in a json file with question,answer,correct answer,explanation why it is correct"
-    elif typeof=="short":
-        prompt = f"Generate {count} short questions from the stored pdf content and given them in a json file with question,answer,correct answer,explanation why it is correct"
-    elif typeof=="long":
-        prompt = f"Generate {count} long questions from the stored pdf content and given them in a json file with question,answer,correct answer,explanation why it is correct"
-    
-    else :
+    if typeof not in ("mcq", "short", "long"):
         raise HTTPException(status_code=400, detail="Invalid question type. Use: mcq, short, or long")
-    
-    result = agent_maneger.run_agent(prompt[:100],crew_id)
+
+    if count < 1 or count > 25:
+        raise HTTPException(status_code=400, detail="Count must be between 1 and 25")
 
     try:
-        parsed = parse_agent_response(result)
+        return llm_manager.generate_questions(chat_id, typeof, count)
+    except ValueError as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
     except Exception as ex:
-        raise HTTPException(status_code=500, detail=f"Invalid JSON from agent: {str(ex)} | raw: {str(result)[:300]}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate questions: {str(ex)}")
 
-    if isinstance(parsed, list):
-        if typeof == "short":
-            return {"short_questions": parsed}
-        else:
-            return {"mcqs": parsed}
-    elif isinstance(parsed, dict):
-        if typeof == "short":
-            if 'short_questions' in parsed and isinstance(parsed['short_questions'], list):
-                return parsed
-            return {"short_questions": [parsed]}
-        else:
-            if 'mcqs' in parsed and isinstance(parsed['mcqs'], list):
-                return parsed
-            return {"mcqs": [parsed]}
-    else:
-        raise HTTPException(status_code=500, detail="Unrecognized JSON structure from agent")
 
 @app.post("/shorts_check/{chat_id}")
-def shorts_check(chat_id: str, question:str , answer:str):
-
+def shorts_check(
+    chat_id: str,
+    question: Optional[str] = Query(default=None),
+    answer: Optional[str] = Query(default=None),
+    question_type: str = Query(default="short"),
+    body: Optional[AnswerCheckRequest] = Body(default=None),
+):
     session = session_manager.get_session(chat_id)
     if not session:
-        raise HTTPException(404, "Session not found")
+        raise HTTPException(status_code=404, detail="Session not found")
 
     if not session["processed"]:
-        raise HTTPException(400, "No PDF uploaded for this session")
+        raise HTTPException(status_code=400, detail="No PDF uploaded for this session")
 
-    crew_id = session["crew_session_id"]
-    result = agent_maneger.run_agent(f"Check the given short answer question and answer from the stored pdf content and give the result in a json file with question,answer,is_correct correct/not_correct/partial in the form of string,explanation why it is correct or not and in the case of partial correct mention where the answer needs to improve. Question: {question}, Answer: {answer}", crew_id)
+    q_text = (body.question if body and body.question else question) or ""
+    a_text = (body.answer if body and body.answer else answer) or ""
+    q_type = (body.question_type if body and body.question_type else question_type) or "short"
+
+    if not q_text.strip() or not a_text.strip():
+        raise HTTPException(status_code=400, detail="Both question and answer are required")
 
     try:
-        parsed = parse_agent_response(result)
+        result = llm_manager.check_answer(chat_id, q_text, a_text, question_type=q_type)
+        return result
+    except ValueError as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
     except Exception as ex:
-        raise HTTPException(status_code=500, detail=f"Invalid JSON from agent: {str(ex)} | raw: {str(result)[:300]}")
-
-    if isinstance(parsed, list):
-        return {"short_answer": parsed}
-    elif isinstance(parsed, dict):
-        if 'question' in parsed and isinstance(parsed['question'], list):
-            return parsed
-        return {"question": [parsed]}
-    else:
-        raise HTTPException(status_code=500, detail="Unrecognized JSON structure from agent")
+        raise HTTPException(status_code=500, detail=f"Failed to grade answer: {str(ex)}")
 
 
-@app.post("/chat/{chat_id}")         
+@app.post("/chat/{chat_id}")
 def chat(chat_id: str, data: ChatRequest):
-
     session = session_manager.get_session(chat_id)
     if not session:
-        raise HTTPException(404, "Session not found")
+        raise HTTPException(status_code=404, detail="Session not found")
 
-    if not session["processed"]:
-        raise HTTPException(400, "No PDF uploaded for this session")
-
-    crew_id = session["crew_session_id"]
-    result = agent_maneger.run_agent(data.prompt[:100], crew_id)
+    if not data.prompt.strip():
+        raise HTTPException(status_code=400, detail="Prompt cannot be empty")
 
     try:
-        parsed = parse_agent_response(result)
+        answer = llm_manager.chat(chat_id, data.prompt)
+        session_manager.add_message(chat_id, {"role": "user", "content": data.prompt})
+        session_manager.add_message(chat_id, {"role": "assistant", "content": answer})
+        return {"answer": answer}
+    except ValueError as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
     except Exception as ex:
-        raise HTTPException(status_code=500, detail=f"Invalid JSON from agent: {str(ex)} | raw: {str(result)[:300]}")
-
-    if isinstance(parsed, list):
-        return {"short_questions": parsed}
-    elif isinstance(parsed, dict):
-        if 'question' in parsed and isinstance(parsed['question'], list):
-            return parsed
-        return {"question": [parsed]}
-    else:
-        raise HTTPException(status_code=500, detail="Unrecognized JSON structure from agent")
-
+        raise HTTPException(status_code=500, detail=f"Chat failed: {str(ex)}")

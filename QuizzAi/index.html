@@ -4,647 +4,769 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="icons/download-removebg-preview.png" type="image/x-icon" />
-  <!-- Or use PNG: -->
+  <link rel="icon" href="icons/download-removebg-preview.png" type="image/png" />
   <script src="https://cdn.jsdelivr.net/npm/js-confetti@latest/dist/js-confetti.browser.js"></script>
-
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="style.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet" />
   <title>QuizzAi - Learn by Practice</title>
 </head>
 
-<body class="bg-[#251e29] text-white antialiased">
-  <!-- Backdrop -->
-  <style>
-    .ani {
-      translate: 100%;
-      opacity: 0;
-      transition: 800ms ease;
-    }
+<body class="bg-[#251e29] text-white antialiased overflow-x-hidden">
+  <!-- Mobile Backdrop -->
+  <div id="backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-40 lg:hidden"></div>
 
-    .ani.show {
-      translate: 0%;
-      opacity: 1;
-    }
-  </style>
-  <div id="backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-40"></div>
-
-  <!-- Mobile Menu Button -->
-  <button id="dashToggle"
-    class="fixed top-4 left-4 z-50 lg:hidden p-2 rounded-lg bg-gray-800 hover:bg-gray-700 transition-colors">
-    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
+  <!-- Floating Open Sidebar Button (shown on mobile or when sidebar collapsed on desktop) -->
+  <button id="sidebarOpenBtn" type="button" title="Open sidebar"
+    class="fixed top-4 left-4 z-30 lg:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[#302634] border border-gray-700 hover:bg-[#3f3145] transition-colors shadow-lg">
+    <img src="icons/menu.png" alt="Open menu" class="w-5 h-5" />
+    <span class="sr-only">Open sidebar</span>
   </button>
 
   <!-- Sidebar -->
-  <button id="dashn"
-    class="fixed top-4 left-4 z-50 flex items-center justify-center w-7 h-7 rounded-xl bg-gray-800/90 border border-gray-700 hover:bg-gray-700 transition-colors">
-    <img src="icons/menu.png" alt="Menu" class="w-5 h-5" />
-    <span class="sr-only">Open dashboard</span>
-  </button>
   <aside id="dash"
     class="fixed left-0 top-0 h-screen w-64 bg-[#302634] border-r border-gray-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 z-50 flex flex-col">
-    <div class="p-4 border-b border-gray-800">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <button id="dashnew"
-            class="fixed top-4 left-4 z-50 flex items-center justify-center w-7 h-7 rounded-xl bg-gray-800/90 border border-gray-700 hover:bg-gray-700 transition-colors">
-            <img src="icons/menu.png" alt="Menu" class="w-5 h-5" />
-            <span class="sr-only">Open dashboard</span>
+    <div class="p-4 border-b border-gray-800 relative">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="icons/download-removebg-preview.png" alt="QuizzAi" class="w-7 h-7 object-contain shrink-0" />
+          <h1 class="text-lg font-bold tracking-tight truncate">QuizzAi</h1>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- User Profile Button -->
+          <button id="detailsofuser" type="button" title="Account details"
+            class="flex items-center justify-center w-8 h-8 rounded-full bg-[#42324b] border border-gray-700 hover:border-[#9d6fb3] overflow-hidden transition-colors">
+            <img id="userp" alt="User avatar" class="w-full h-full object-cover hidden" />
+            <span id="userInitials" class="text-xs font-bold text-purple-200">Q</span>
           </button>
-          <h1 class="text-lg font-bold ml-10">QuizzAi</h1>
+
+          <!-- Collapse / Close Sidebar Button -->
+          <button id="dashClose" type="button" title="Collapse sidebar"
+            class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
         </div>
-        <!-- Button that opens floating details -->
-        <button id="detailsofuser"
-          class="flex items-center justify-center w-7 h-7 rounded-xl bg-gray-800/90 border border-gray-700 hover:bg-gray-700 transition-colors">
-          <img id="userp" alt="Menu" class="w-5 h-5" />
-          <span class="sr-only">Open dashboard</span>
-        </button>
+      </div>
 
-        <!-- Floating div -->
-        <div id="userDetailsBox"
-          class="hidden fixed bottom-16 right-5 bg-gray-900 text-white p-4 rounded-xl shadow-xl border border-gray-700 w-56">
-          <img id="userimg" class="w-12 h-12 rounded-full mb-2 overflow-hidden" />
-          <p id="username" class="font-semibold"></p>
-          <p id="useremail" class="text-sm opacity-80"></p>
+      <!-- User Details Dropdown -->
+      <div id="userDetailsBox"
+        class="hidden absolute top-16 left-3 right-3 z-50 bg-[#1d1722] text-white p-4 rounded-xl shadow-2xl border border-gray-700">
+        <div class="flex items-center gap-3 mb-3">
+          <div
+            class="w-10 h-10 rounded-full bg-[#42324b] border border-gray-700 flex items-center justify-center overflow-hidden shrink-0">
+            <img id="userimg" alt="User avatar" class="w-full h-full object-cover hidden" />
+            <span id="userBoxInitials" class="text-sm font-bold text-purple-200">Q</span>
+          </div>
+          <div class="min-w-0">
+            <p id="username" class="font-semibold text-sm truncate">Guest</p>
+            <p id="useremail" class="text-xs text-gray-400 truncate">Not signed in</p>
+          </div>
         </div>
-
-        <script>
-          const name = localStorage.getItem("userName");
-          const email = localStorage.getItem("userEmail");
-          const photo = localStorage.getItem("userPhoto");
-
-          // Set values in the floating div
-          document.getElementById("username").textContent =
-            name || "Unknown Sigma";
-          document.getElementById("useremail").textContent =
-            email || "No email??";
-          document.getElementById("userimg").src = photo || "";
-
-          // Set button photo
-          document.getElementById("userp").src = photo || "";
-
-          // Floating div toggle
-          const btn = document.getElementById("detailsofuser");
-          const box = document.getElementById("userDetailsBox");
-
-          btn.addEventListener("click", () => {
-            box.classList.toggle("hidden");
-          });
-        </script>
-        <button id="dashClose" class="lg:hidden p-1 hover:bg-gray-800 rounded">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+        <button id="signOutBtn" type="button"
+          class="w-full py-2 px-3 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-medium transition-colors cursor-pointer">
+          Sign Out
         </button>
       </div>
     </div>
 
-    <div class="flex-1 overflow-y-auto p-4">
-      <button id="newchat"
-        class="w-full flex items-center gap-3 px-4 py-3 bg-[#9d6fb3] hover:bg-blue-700 rounded-lg transition-colors mb-4">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="flex-1 overflow-y-auto p-4 scroll">
+      <button id="newchat" type="button"
+        class="w-full flex items-center gap-3 px-4 py-3 bg-[#9d6fb3] hover:bg-[#8959a0] rounded-xl font-medium transition-colors mb-5 shadow-sm cursor-pointer">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
         </svg>
-        <span class="font-medium">New Chat</span>
+        <span>New Chat</span>
       </button>
 
       <div class="space-y-2">
         <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2">
           Recent Chats
         </h3>
-        <div id="chatsarea" class="space-y-1">
-          <!-- Chats appear here -->
-        </div>
+        <div id="chatsarea" class="space-y-1"></div>
       </div>
     </div>
 
-    <div class="p-4 border-t border-gray-800 text-xs text-gray-500 text-center">
-      &copy; 2025 Ayush Gatla
+    <div class="p-3 border-t border-gray-800 text-xs text-gray-500 text-center">
+      &copy; 2026 QuizzAi &bull; LangChain + Groq
     </div>
   </aside>
 
   <!-- Main Content -->
-  <main id="mainContent" class="lg:ml-64 min-h-screen flex">
-    <!-- PDF Viewer Section -->
-    <section id="pdfSection" class="w-full lg:w-1/2 p-4 border-r border-gray-800">
-      <div id="pdfZone"
-        class="h-full rounded-xl border-2 border-dashed border-gray-700 hover:border-blue-500 transition-colors cursor-pointer bg-gray-900/50 relative overflow-hidden group">
-        <div id="pdfPlaceholder"
-          class="absolute inset-0 flex flex-col items-center justify-center text-gray-400 group-hover:text-blue-400 transition-colors">
-          <svg class="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
-          <p class="text-lg font-medium">Drop PDF here or click to upload</p>
-          <p class="text-sm text-gray-500 mt-1">
-            Supports PDF files up to 10MB
-          </p>
-        </div>
-        <iframe id="pdfViewer" class="hidden w-full h-full rounded-xl"></iframe>
-        <input type="file" id="pdfInput" accept="application/pdf" class="hidden" />
-      </div>
-    </section>
+  <main id="mainContent" class="lg:ml-64 min-h-screen lg:h-screen flex flex-col transition-all duration-300">
+    <!-- Optional Supabase Setup Notice -->
+    <div id="supabaseNoticeBanner"
+      class="hidden shrink-0 bg-amber-500/15 border-b border-amber-400/30 text-amber-200 text-xs px-4 py-2 flex items-center justify-between gap-2">
+      <span>
+        Supabase Auth is running in local preview mode. Add your credentials in <code>supabase.js</code> to enforce login.
+      </span>
+      <button id="dismissNoticeBtn" type="button" class="text-amber-100 hover:underline shrink-0">Dismiss</button>
+    </div>
 
-    <!-- Chat Section -->
-    <section class="w-full lg:w-1/2 flex flex-col h-screen">
-      <!-- Tabs -->
-      <div class="flex items-center gap-2 px-4 pt-4 border-b border-gray-800">
-        <button onclick="switchTab('chat')" class="tab-btn px-6 py-3 rounded-t-lg font-medium transition-all active"
-          data-tab="chat">
-          Chat
-        </button>
-        <button onclick="switchTab('mcq')" class="tab-btn px-6 py-3 rounded-t-lg font-medium transition-all"
-          data-tab="mcq">
-          MCQs
-        </button>
-        <button onclick="switchTab('short')" class="tab-btn px-6 py-3 rounded-t-lg font-medium transition-all"
-          data-tab="short">
-          Short
-        </button>
-        <button onclick="switchTab('long')" class="tab-btn px-6 py-3 rounded-t-lg font-medium transition-all"
-          data-tab="long">
-          Long
-        </button>
-      </div>
-
-      <!-- Messages Area -->
-      <div id="messagesContainer" class="flex-1 overflow-y-auto p-4  max-h-[770px] space-y-4 scroll">
-        <div id="welcomeScreen" class="h-full flex flex-col items-center justify-center text-center">
-          <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
-            <img src="icons/output-onlinepngtools (1).png" alt="" />
+    <div class="flex-1 min-h-0 flex flex-col lg:flex-row">
+      <!-- PDF Viewer Section -->
+      <section id="pdfSection"
+        class="w-full lg:w-1/2 h-[42vh] lg:h-full p-4 border-b lg:border-b-0 lg:border-r border-gray-800 flex flex-col min-h-0">
+        <div id="pdfHeader" class="hidden items-center justify-between gap-2 mb-2 px-1">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="pdfFileNameLabel" class="text-xs text-gray-300 truncate font-medium"></span>
           </div>
-          <h2 class="text-3xl font-bold mb-2 bg-[#9d6fb3] bg-clip-text text-transparent">
-            Welcome to QuizzAi
-          </h2>
-          <p class="text-gray-400 max-w-md">
-            Upload a PDF and start generating questions, or chat about any
-            topic you'd like to learn!
-          </p>
+          <button id="replacePdfBtn" type="button"
+            class="text-xs px-2.5 py-1 rounded-md bg-[#42324b] hover:bg-[#574263] text-purple-200 transition-colors shrink-0">
+            Change PDF
+          </button>
         </div>
 
-        <div id="chatMessages" class="hidden space-y-4">
-          <!-- Messages appear here -->
+        <div id="pdfZone"
+          class="flex-1 min-h-0 rounded-xl border-2 border-dashed border-gray-700 hover:border-[#9d6fb3] transition-colors cursor-pointer bg-gray-900/50 relative overflow-hidden group">
+          <div id="pdfPlaceholder"
+            class="absolute inset-0 flex flex-col items-center justify-center text-gray-400 group-hover:text-purple-300 transition-colors p-4 text-center">
+            <svg class="w-14 h-14 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <p class="text-base lg:text-lg font-medium">Drop PDF here or click to upload</p>
+            <p class="text-xs lg:text-sm text-gray-500 mt-1">
+              Supports PDF files up to 10MB
+            </p>
+          </div>
+          <iframe id="pdfViewer" title="Uploaded PDF Viewer" class="hidden w-full h-full rounded-xl bg-white"></iframe>
+          <input type="file" id="pdfInput" accept="application/pdf" class="hidden" />
         </div>
-      </div>
+      </section>
 
-      <!-- Input Area -->
-      <div id="chatsinput" class="p-4 border-t border-gray-800">
-        <div
-          class="flex items-end gap-2 p-3 rounded-xl  bg-[#302636] border border-gray-800 focus-within:border-blue-500 transition-colors">
-          <!-- Tools -->
-          <div class="flex flex-col gap-2">
-            <label class="p-2 rounded-lg bg-[#42324b] hover:bg-blue-700 cursor-pointer transition-colors">
+      <!-- Chat & Quiz Section -->
+      <section class="w-full lg:w-1/2 flex-1 lg:h-full flex flex-col min-h-0">
+        <!-- Tabs -->
+        <div class="shrink-0 flex items-center gap-1.5 px-4 pt-3 border-b border-gray-800 overflow-x-auto">
+          <button type="button" data-tab="chat"
+            class="tab-btn px-5 py-2.5 rounded-t-lg text-sm font-medium transition-all cursor-pointer">
+            Chat
+          </button>
+          <button type="button" data-tab="mcq"
+            class="tab-btn px-5 py-2.5 rounded-t-lg text-sm font-medium transition-all cursor-pointer">
+            MCQs
+          </button>
+          <button type="button" data-tab="short"
+            class="tab-btn px-5 py-2.5 rounded-t-lg text-sm font-medium transition-all cursor-pointer">
+            Short
+          </button>
+          <button type="button" data-tab="long"
+            class="tab-btn px-5 py-2.5 rounded-t-lg text-sm font-medium transition-all cursor-pointer">
+            Long
+          </button>
+        </div>
+
+        <!-- Chat Tab -->
+        <div id="messagesContainer" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 scroll">
+          <div id="welcomeScreen" class="h-full flex flex-col items-center justify-center text-center py-8">
+            <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
+              <img src="icons/output-onlinepngtools (1).png" alt="Chat icon" class="w-14 h-14 object-contain" />
+            </div>
+            <h2 class="text-2xl lg:text-3xl font-bold mb-2 text-[#c596dc]">
+              Welcome to QuizzAi
+            </h2>
+            <p class="text-sm text-gray-400 max-w-md">
+              Upload a PDF and start generating MCQs, short or long questions, or chat with your document!
+            </p>
+          </div>
+
+          <div id="chatMessages" class="hidden space-y-3"></div>
+        </div>
+
+        <!-- Chat Input Area -->
+        <div id="chatsinput" class="shrink-0 p-4 border-t border-gray-800">
+          <div
+            class="flex items-end gap-2 p-2.5 rounded-xl bg-[#302636] border border-gray-800 focus-within:border-[#9d6fb3] transition-colors">
+            <label title="Attach PDF"
+              class="p-2 rounded-lg bg-[#42324b] hover:bg-[#574263] cursor-pointer transition-colors shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
               </svg>
               <input type="file" accept="application/pdf" class="hidden" id="pdfUpload" />
             </label>
+
+            <textarea id="messageInput" rows="1" placeholder="Ask anything about your PDF..."
+              class="flex-1 bg-transparent resize-none focus:outline-none max-h-32 min-h-[38px] py-1.5 px-1 text-sm"></textarea>
+
+            <button id="sendButton" type="button" disabled
+              class="p-2 rounded-lg bg-[#9d6fb3] hover:bg-[#8959a0] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path
+                  d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+              </svg>
+            </button>
           </div>
-
-          <!-- Textarea -->
-          <textarea id="messageInput" rows="1" placeholder="Ask anything..."
-            class="flex-1 bg-transparent resize-none focus:outline-none max-h-32 min-h-[40px]"></textarea>
-
-          <!-- Send Button -->
-          <button id="sendButton" disabled
-            class="p-2 rounded-lg bg-[#9d6fb3] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-            </svg>
-          </button>
         </div>
-      </div>
-      <!--this is the section mcq-->
-      <div id="Mcqssection" class="flex flex-col h-screen p-4 space-y-4 hidden scroll">
-        <!-- Scrollable MCQ content -->
-        <div id="newest" class="flex-1 overflow-y-auto p-4 h-screen flex justify-center items-center space-y-4">
-          <div id="welcomemcq" class="flex flex-col justify-center items-center text-center">
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center items-center mb-4">
-              <img src="icons/output-onlinepngtools.png" alt="" />
+
+        <!-- MCQ Tab -->
+        <div id="Mcqssection" class="flex-1 min-h-0 flex flex-col p-4 space-y-4 hidden">
+          <div id="newest" class="flex-1 min-h-0 overflow-y-auto p-2 flex justify-center items-center scroll">
+            <div id="welcomemcq" class="flex flex-col justify-center items-center text-center py-8">
+              <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
+                <img src="icons/output-onlinepngtools.png" alt="MCQ icon" class="w-14 h-14 object-contain" />
+              </div>
+              <h2 class="text-2xl lg:text-3xl font-bold mb-2 text-emerald-400">
+                Generate MCQs
+              </h2>
+              <p class="text-sm text-gray-400 max-w-md">
+                Upload a PDF and pick how many multiple-choice questions to practice.
+              </p>
             </div>
-            <h2 class="text-3xl font-bold mb-2 bg-green-400 bg-clip-text text-transparent">
-              Generate MCQs
-            </h2>
-            <p class="text-gray-400 max-w-md">
-              Upload a PDF and start generating questions, or chat about any
-              topic you'd like to learn!
-            </p>
+            <div id="chatmess" class="hidden w-full space-y-4"></div>
           </div>
 
-          <!-- MCQs will render here -->
-          <div id="chatmess" class="hidden h-[90%] w-full rounded-2xl overflow-y-auto space-y-4"></div>
-        </div>
-
-        <div id="numberofmcqs"
-          class="mt-2 flex items-end gap-2 p-2 rounded-xl bg-grey-900 border border-gray-800 focus-within:border-blue-500 transition-colors">
-          <div id="5m"
-            class="h-full w-1/4 p-2 bg-green-500/20 rounded-xl justify-center items-center font-mono flex border-4 border-dashed border-emerald-200/50">
-            <button onclick="generateMCQs(5)" class="tab-btn rounded-t-lg m-2 font-bold transition-all active"
-              data-tab="chat">
+          <div id="numberofmcqs" class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
+            <button type="button" data-generate-type="mcq" data-count="5"
+              class="gen-btn py-3 px-2 bg-emerald-500/15 hover:bg-emerald-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-emerald-400/50 text-emerald-200 transition-colors cursor-pointer">
               Generate +5
             </button>
-          </div>
-          <div id="10m"
-            class="h-full w-1/4 p-2 bg-green-500/20 flex rounded-xl border-4 border-dashed border-emerald-200/50 justify-center items-center font-mono">
-            <button onclick="generateMCQs(10)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="mcq" data-count="10"
+              class="gen-btn py-3 px-2 bg-emerald-500/15 hover:bg-emerald-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-emerald-400/50 text-emerald-200 transition-colors cursor-pointer">
               Generate +10
             </button>
-          </div>
-          <div id="15m"
-            class="h-full w-1/4 p-2 flex bg-green-500/20 rounded-xl border-4 border-dashed border-emerald-200/50 justify-center items-center font-mono">
-            <button onclick="generateMCQs(15)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="mcq" data-count="15"
+              class="gen-btn py-3 px-2 bg-emerald-500/15 hover:bg-emerald-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-emerald-400/50 text-emerald-200 transition-colors cursor-pointer">
               Generate +15
             </button>
-          </div>
-          <div id="20m"
-            class="h-full w-1/4 p-2 flex bg-green-500/20 rounded-xl border-4 border-dashed border-emerald-200/50 justify-center items-center font-mono flex">
-            <button onclick="generateMCQs(20)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="mcq" data-count="20"
+              class="gen-btn py-3 px-2 bg-emerald-500/15 hover:bg-emerald-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-emerald-400/50 text-emerald-200 transition-colors cursor-pointer">
               Generate +20
             </button>
           </div>
         </div>
-      </div>
-      <div id="shortsection" class="flex-1 overflow-y-auto p-4 space-y-4 hidden scroll">
-        <div class="flex-1 bg-grey-800 rounded-xl h-[85%] overflow-y-auto p-4 space-y-4">
-          <div id="welcomeshort" class="h-full flex flex-col items-center justify-center text-center">
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
-              <img src="icons/output-onlinepngtools (1).png" alt="" />
+
+        <!-- Short Questions Tab -->
+        <div id="shortsection" class="flex-1 min-h-0 flex flex-col p-4 space-y-4 hidden">
+          <div id="shortWrapper" class="flex-1 min-h-0 overflow-y-auto rounded-xl bg-gray-900/40 p-3 flex justify-center items-center scroll">
+            <div id="welcomeshort" class="flex flex-col items-center justify-center text-center py-8">
+              <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
+                <img src="icons/output-onlinepngtools (1).png" alt="Short icon" class="w-14 h-14 object-contain" />
+              </div>
+              <h2 class="text-2xl lg:text-3xl font-bold mb-2 text-purple-400">
+                Generate Short Questions
+              </h2>
+              <p class="text-sm text-gray-400 max-w-md">
+                Write concise answers and get instant Groq AI grading and feedback.
+              </p>
             </div>
-            <h2 class="text-3xl font-bold mb-2 bg-purple-400 bg-clip-text text-transparent">
-              Generate Short Questions
-            </h2>
-            <p class="text-gray-400 max-w-md">
-              Upload a PDF and start generating questions, or chat about any
-              topic you'd like to learn!
-            </p>
+            <div id="chatmessshort" class="hidden w-full space-y-4"></div>
           </div>
 
-          <div id="chatmessshort" class="hidden space-y-4">
-            <!-- Messages appear here -->
-          </div>
-        </div>
-        <div id="numberofshort"
-          class="flex  items-end gap-2 h-[10%] p-3 rounded-xl bg-grey-900 border border-gray-800 focus-within:border-blue-500 transition-colors">
-          <div id="5s"
-            class="h-full w-1/4 p-2 bg-purple-500/20 rounded-xl justify-center items-center font-mono flex border-4 border-dashed border-purple-500/50">
-            <button onclick="generateShorts(5)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+          <div id="numberofshort" class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
+            <button type="button" data-generate-type="short" data-count="5"
+              class="gen-btn py-3 px-2 bg-purple-500/15 hover:bg-purple-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-purple-400/50 text-purple-200 transition-colors cursor-pointer">
               Generate +5
             </button>
-          </div>
-          <div id="10s"
-            class="h-full w-1/4 p-2 bg-purple-500/20 rounded-xl justify-center items-center font-mono flex border-4 border-dashed border-purple-500/50">
-            <button onclick="generateShorts(10)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="short" data-count="10"
+              class="gen-btn py-3 px-2 bg-purple-500/15 hover:bg-purple-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-purple-400/50 text-purple-200 transition-colors cursor-pointer">
               Generate +10
             </button>
-          </div>
-          <div id="15s"
-            class="h-full w-1/4 p-2 bg-purple-500/20 rounded-xl justify-center items-center font-mono flex border-4 border-dashed border-purple-500/50">
-            <button onclick="generateShorts(15)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="short" data-count="15"
+              class="gen-btn py-3 px-2 bg-purple-500/15 hover:bg-purple-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-purple-400/50 text-purple-200 transition-colors cursor-pointer">
               Generate +15
             </button>
-          </div>
-          <div id="20s"
-            class="h-full w-1/4 p-2 bg-purple-500/20 rounded-xl justify-center items-center font-mono flex border-4 border-dashed border-purple-500/50">
-            <button onclick="generateShorts(20)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="short" data-count="20"
+              class="gen-btn py-3 px-2 bg-purple-500/15 hover:bg-purple-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-purple-400/50 text-purple-200 transition-colors cursor-pointer">
               Generate +20
             </button>
           </div>
         </div>
-      </div>
-      <div id="longsection" class="flex-1 overflow-y-auto scroll p-4 space-y-4 hidden">
-        <div class="flex-1 bg-grey-800 rounded-xl h-[85%] overflow-y-auto p-4 space-y-4">
-          <div id="welcomelong" class="h-full flex flex-col items-center justify-center text-center">
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
-              <img src="icons/output-onlinepngtools (3).png" alt="" />
+
+        <!-- Long Questions Tab -->
+        <div id="longsection" class="flex-1 min-h-0 flex flex-col p-4 space-y-4 hidden">
+          <div id="longWrapper" class="flex-1 min-h-0 overflow-y-auto rounded-xl bg-gray-900/40 p-3 flex justify-center items-center scroll">
+            <div id="welcomelong" class="flex flex-col items-center justify-center text-center py-8">
+              <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
+                <img src="icons/output-onlinepngtools (3).png" alt="Long icon" class="w-14 h-14 object-contain" />
+              </div>
+              <h2 class="text-2xl lg:text-3xl font-bold mb-2 text-rose-400">
+                Generate Long Questions
+              </h2>
+              <p class="text-sm text-gray-400 max-w-md">
+                Practice detailed essay-style answers evaluated against your PDF.
+              </p>
             </div>
-            <h2 class="text-3xl font-bold mb-2 bg-rose-400 bg-clip-text text-transparent">
-              Generate Long Questions
-            </h2>
-            <p class="text-gray-400 max-w-md">
-              Upload a PDF and start generating questions, or chat about any
-              topic you'd like to learn!
-            </p>
+            <div id="chatmesslong" class="hidden w-full space-y-4"></div>
           </div>
 
-          <div id="chatmesslong" class="hidden space-y-4">
-            <!-- Messages appear here -->
-          </div>
-        </div>
-        <div id="numberoflong"
-          class="flex items-end gap-2 h-[10%] p-3 rounded-xl bg-grey-900 border border-gray-800 focus-within:border-blue-500 transition-colors">
-          <div id="5l"
-            class="h-full w-1/4 p-2 bg-rose-600/40 flex rounded-xl border-4 border-dashed border-rose-600 justify-center items-center font-mono">
-            <button onclick="generateMCQs(5)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+          <div id="numberoflong" class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
+            <button type="button" data-generate-type="long" data-count="5"
+              class="gen-btn py-3 px-2 bg-rose-500/20 hover:bg-rose-500/30 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-rose-500/60 text-rose-200 transition-colors cursor-pointer">
               Generate +5
             </button>
-          </div>
-          <div id="10l"
-            class="h-full w-1/4 p-2 bg-rose-600/40 flex rounded-xl border-4 border-dashed border-rose-600 justify-center items-center font-mono">
-            <button o onclick="generateMCQs(10)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="long" data-count="10"
+              class="gen-btn py-3 px-2 bg-rose-500/20 hover:bg-rose-500/30 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-rose-500/60 text-rose-200 transition-colors cursor-pointer">
               Generate +10
             </button>
-          </div>
-          <div id="15l"
-            class="h-full w-1/4 p-2 bg-rose-600/40 flex rounded-xl border-4 border-dashed border-rose-600 justify-center items-center font-mono">
-            <button onclick="generateMCQs(15)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="long" data-count="15"
+              class="gen-btn py-3 px-2 bg-rose-500/20 hover:bg-rose-500/30 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-rose-500/60 text-rose-200 transition-colors cursor-pointer">
               Generate +15
             </button>
-          </div>
-          <div id="20l"
-            class="h-full w-1/4 p-2 bg-rose-600/40 flex rounded-xl border-4 border-dashed border-rose-600 justify-center items-center font-mono">
-            <button onclick="generateMCQs(20)" class="tab-btn rounded-t-lg font-bold transition-all active"
-              data-tab="chat">
+            <button type="button" data-generate-type="long" data-count="20"
+              class="gen-btn py-3 px-2 bg-rose-500/20 hover:bg-rose-500/30 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-rose-500/60 text-rose-200 transition-colors cursor-pointer">
               Generate +20
             </button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
-  <script>
-    // ==================== STATE MANAGEMENT ====================
+  <script type="module">
+    import { requireAuthOnAppPage, signOutUser } from "../auth.js";
+
+    const API_BASE_URL = "http://127.0.0.1:8080";
+
+    // ==================== AUTH UI ====================
+    const usernameEl = document.getElementById("username");
+    const useremailEl = document.getElementById("useremail");
+    const userimgEl = document.getElementById("userimg");
+    const userpEl = document.getElementById("userp");
+    const userInitialsEl = document.getElementById("userInitials");
+    const userBoxInitialsEl = document.getElementById("userBoxInitials");
+    const userDetailsBtn = document.getElementById("detailsofuser");
+    const userDetailsBox = document.getElementById("userDetailsBox");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const supabaseNoticeBanner = document.getElementById("supabaseNoticeBanner");
+    const dismissNoticeBtn = document.getElementById("dismissNoticeBtn");
+
+    function renderUserInfo(user) {
+      const storedName = localStorage.getItem("userName");
+      const storedEmail = localStorage.getItem("userEmail");
+      const storedPhoto = localStorage.getItem("userPhoto");
+
+      const displayName =
+        user?.user_metadata?.full_name ||
+        user?.user_metadata?.name ||
+        storedName ||
+        "QuizzAi User";
+      const displayEmail = user?.email || storedEmail || "Local preview";
+      const photoUrl =
+        user?.user_metadata?.avatar_url ||
+        user?.user_metadata?.picture ||
+        storedPhoto ||
+        "";
+
+      usernameEl.textContent = displayName;
+      useremailEl.textContent = displayEmail;
+
+      const initials = displayName.trim().charAt(0).toUpperCase() || "Q";
+      userInitialsEl.textContent = initials;
+      userBoxInitialsEl.textContent = initials;
+
+      if (photoUrl) {
+        userpEl.src = photoUrl;
+        userimgEl.src = photoUrl;
+        userpEl.classList.remove("hidden");
+        userimgEl.classList.remove("hidden");
+        userInitialsEl.classList.add("hidden");
+        userBoxInitialsEl.classList.add("hidden");
+      } else {
+        userpEl.classList.add("hidden");
+        userimgEl.classList.add("hidden");
+        userInitialsEl.classList.remove("hidden");
+        userBoxInitialsEl.classList.remove("hidden");
+      }
+    }
+
+    userDetailsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      userDetailsBox.classList.toggle("hidden");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!userDetailsBox.contains(e.target) && !userDetailsBtn.contains(e.target)) {
+        userDetailsBox.classList.add("hidden");
+      }
+    });
+
+    signOutBtn.addEventListener("click", signOutUser);
+    dismissNoticeBtn?.addEventListener("click", () => {
+      supabaseNoticeBanner.classList.add("hidden");
+    });
+
+    // ==================== STATE ====================
+    let currentUserId = "anonymous";
     let chats = [];
     let currentChatIndex = -1;
-    let currentChatId = null; // THIS IS CRITICAL - you were missing this
-    let currentPdfText = null;
-    const API_BASE_URL = "http://127.0.0.1:8080";
+    let currentChatId = null;
+    let currentTab = "chat";
+    let isSidebarCollapsedDesktop = false;
+
+    function getStorageKey() {
+      return `quizzChats_${currentUserId}`;
+    }
+
+    requireAuthOnAppPage(async (user, meta) => {
+      currentUserId = user?.id || "anonymous";
+      renderUserInfo(user);
+      if (!meta.configured) {
+        supabaseNoticeBanner.classList.remove("hidden");
+      }
+      await syncSessionsFromBackend();
+    });
 
     // ==================== DOM ELEMENTS ====================
     const dash = document.getElementById("dash");
-    const dashToggle = document.getElementById("dashToggle");
+    const sidebarOpenBtn = document.getElementById("sidebarOpenBtn");
     const dashClose = document.getElementById("dashClose");
     const backdrop = document.getElementById("backdrop");
-    const dashnew = document.getElementById("dashnew");
-    const dashn = document.getElementById("dashn");
-    const newchat = document.getElementById("newchat");
+    const mainContent = document.getElementById("mainContent");
+    const newchatBtn = document.getElementById("newchat");
     const chatsarea = document.getElementById("chatsarea");
+
+    const pdfZone = document.getElementById("pdfZone");
+    const pdfInput = document.getElementById("pdfInput");
+    const pdfUpload = document.getElementById("pdfUpload");
+    const pdfViewer = document.getElementById("pdfViewer");
+    const pdfPlaceholder = document.getElementById("pdfPlaceholder");
+    const pdfHeader = document.getElementById("pdfHeader");
+    const pdfFileNameLabel = document.getElementById("pdfFileNameLabel");
+    const replacePdfBtn = document.getElementById("replacePdfBtn");
+
     const textarea = document.getElementById("messageInput");
     const sendButton = document.getElementById("sendButton");
     const messagesContainer = document.getElementById("messagesContainer");
     const welcomeScreen = document.getElementById("welcomeScreen");
     const chatMessages = document.getElementById("chatMessages");
-    const pdfZone = document.getElementById("pdfZone");
-    const pdfInput = document.getElementById("pdfInput");
-    const pdfViewer = document.getElementById("pdfViewer");
-    const pdfPlaceholder = document.getElementById("pdfPlaceholder");
-    const pdfUpload = document.getElementById("pdfUpload");
-    const mainContent = document.getElementById("mainContent");
 
+    const newest = document.getElementById("newest");
+    const welcomemcq = document.getElementById("welcomemcq");
+    const chatmess = document.getElementById("chatmess");
 
-    const skill = document.getElementsByClassName("ani");
-    const observer = new IntersectionObserver((entries) => {
+    const shortWrapper = document.getElementById("shortWrapper");
+    const welcomeshort = document.getElementById("welcomeshort");
+    const chatmessshort = document.getElementById("chatmessshort");
 
-      const newest = document.getElementById("newest");
-      const chatmess = document.getElementById("chatmess");
-      const welcomemcq = document.getElementById("welcomemcq");
+    const longWrapper = document.getElementById("longWrapper");
+    const welcomelong = document.getElementById("welcomelong");
+    const chatmesslong = document.getElementById("chatmesslong");
 
-      const chatmessshort = document.getElementById("chatmessshort");
-      const welcomeshort = document.getElementById("welcomeshort");
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("show");
-        } else {
-          entry.target.classList.remove("show");
-        }
-      });
-    }, {});
-    Array.from(skill).forEach((el) => observer.observe(el));
+    // ==================== HELPERS ====================
+    function escapeHtml(value) {
+      const div = document.createElement("div");
+      div.textContent = value ?? "";
+      return div.innerHTML;
+    }
 
+    async function readErrorMessage(response) {
+      try {
+        const err = await response.json();
+        return err.detail || err.message || `HTTP ${response.status}`;
+      } catch {
+        return `HTTP error ${response.status}`;
+      }
+    }
+
+    // ==================== SIDEBAR ====================
     function openDash() {
-      dash.classList.remove("-translate-x-full");
+      dash.classList.remove("-translate-x-full", "lg:-translate-x-full");
       dash.classList.add("lg:translate-x-0");
       mainContent.classList.add("lg:ml-64");
       backdrop.classList.remove("hidden");
+      sidebarOpenBtn.classList.add("lg:hidden");
+      isSidebarCollapsedDesktop = false;
     }
 
     function closeDash() {
-      dash.classList.add("-translate-x-full");
+      dash.classList.add("-translate-x-full", "lg:-translate-x-full");
       dash.classList.remove("lg:translate-x-0");
       mainContent.classList.remove("lg:ml-64");
       backdrop.classList.add("hidden");
+      sidebarOpenBtn.classList.remove("lg:hidden");
+      isSidebarCollapsedDesktop = true;
     }
 
-    dashnew?.addEventListener("click", () => {
-      dash.classList.contains("-translate-x-full") ? openDash() : closeDash();
-    });
-    dashn?.addEventListener("click", () => {
-      dash.classList.contains("-translate-x-full") ? openDash() : closeDash();
-    });
-    dashToggle?.addEventListener("click", openDash);
-    dashClose?.addEventListener("click", closeDash);
-    backdrop?.addEventListener("click", closeDash);
+    sidebarOpenBtn.addEventListener("click", openDash);
+    dashClose.addEventListener("click", closeDash);
+    backdrop.addEventListener("click", closeDash);
 
-
+    // ==================== STORAGE ====================
     function saveToStorage() {
-      localStorage.setItem("quizzChats", JSON.stringify(chats));
-      localStorage.setItem("currentChatIndex", currentChatIndex);
+      try {
+        localStorage.setItem(getStorageKey(), JSON.stringify(chats));
+        localStorage.setItem(`${getStorageKey()}_idx`, String(currentChatIndex));
+      } catch (err) {
+        // Fallback if base64 pdfData exceeds localStorage quota
+        console.warn("Storage quota reached, saving without embedded PDF bytes:", err);
+        const lightweight = chats.map(({ pdfData, ...rest }) => rest);
+        try {
+          localStorage.setItem(getStorageKey(), JSON.stringify(lightweight));
+          localStorage.setItem(`${getStorageKey()}_idx`, String(currentChatIndex));
+        } catch (innerErr) {
+          console.error("Failed to save chats to localStorage:", innerErr);
+        }
+      }
     }
 
     function loadFromStorage() {
-      const stored = localStorage.getItem("quizzChats");
-      const index = localStorage.getItem("currentChatIndex");
+      const stored = localStorage.getItem(getStorageKey());
+      const index = localStorage.getItem(`${getStorageKey()}_idx`);
 
-      try {
-        const parsed = JSON.parse(stored);
-
-
-        if (Array.isArray(parsed)) {
-          chats = parsed;
-        } else {
-          console.warn("Invalid chat data, resetting storage.");
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          chats = Array.isArray(parsed) ? parsed : [];
+        } catch {
           chats = [];
-          localStorage.removeItem("quizzChats");
+          localStorage.removeItem(getStorageKey());
         }
-
-      } catch (e) {
-        console.error("Corrupted storage, clearing...", e);
+      } else {
         chats = [];
-        localStorage.removeItem("quizzChats");
       }
 
-      currentChatIndex = index !== null ? parseInt(index) : -1;
+      const parsedIdx = index !== null ? parseInt(index, 10) : -1;
+      currentChatIndex =
+        Number.isInteger(parsedIdx) && parsedIdx >= 0 && parsedIdx < chats.length
+          ? parsedIdx
+          : chats.length > 0
+          ? 0
+          : -1;
+      currentChatId = currentChatIndex >= 0 ? chats[currentChatIndex]?.chat_id : null;
     }
 
+    async function syncSessionsFromBackend() {
+      loadFromStorage();
+      try {
+        const res = await fetch(`${API_BASE_URL}/sessions?user_id=${encodeURIComponent(currentUserId)}`);
+        if (res.ok) {
+          const remoteChats = await res.json();
+          const localById = new Map(chats.map((c) => [c.chat_id, c]));
+          chats = remoteChats.map((rc) => ({
+            ...(localById.get(rc.chat_id) || {}),
+            ...rc,
+          }));
+          if (currentChatIndex >= chats.length) {
+            currentChatIndex = chats.length > 0 ? 0 : -1;
+          } else if (currentChatIndex < 0 && chats.length > 0) {
+            currentChatIndex = 0;
+          }
+          currentChatId = currentChatIndex >= 0 ? chats[currentChatIndex].chat_id : null;
+          saveToStorage();
+        }
+      } catch (err) {
+        console.warn("Could not sync sessions from backend:", err);
+      }
+      renderChatButtons();
+      loadChat();
+    }
 
     // ==================== SESSION MANAGEMENT ====================
     async function createNewChat() {
-      try {
-        // Call backend to create session
-        const res = await fetch(`${API_BASE_URL}/session`, {
-          method: "POST"
-        });
-
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-
-        const data = await res.json();
-        console.log("✅ Session created:", data);
-
-        // Create chat object with backend session info
-        const newChat = {
-          chat_id: data.chat_id,
-          crew_session_id: data.crew_session_id,
-          created: Date.now(),
-          messages: [],
-          pdfUploaded: false,
-          pdfFilename: null
-        };
-
-        chats.push(newChat);
-        currentChatIndex = chats.length - 1;
-        currentChatId = data.chat_id; // SET THE CURRENT CHAT ID
-
-        saveToStorage();
-        return newChat;
-      } catch (error) {
-        console.error("❌ Error creating session:", error);
-        addMessage(`Error creating session: ${error.message}`, false);
-        throw error;
+      const res = await fetch(
+        `${API_BASE_URL}/session?user_id=${encodeURIComponent(currentUserId)}`,
+        { method: "POST" }
+      );
+      if (!res.ok) {
+        throw new Error(await readErrorMessage(res));
       }
-    }
+      const data = await res.json();
 
-    // ==================== CHAT MANAGEMENT ====================
-    newchat.addEventListener("click", async () => {
-      saveCurrentChat();
-      const newChat = await createNewChat();
+      const newChat = {
+        chat_id: data.chat_id,
+        session_id: data.session_id,
+        created: Date.now(),
+        messages: [],
+        mcqs: [],
+        short_questions: [],
+        long_questions: [],
+        pdfUploaded: false,
+        pdfFilename: null,
+      };
+
+      chats.push(newChat);
+      currentChatIndex = chats.length - 1;
+      currentChatId = newChat.chat_id;
+      saveToStorage();
       renderChatButtons();
       loadChat();
-
-      // Reset PDF viewer
-      pdfViewer.classList.add("hidden");
-      pdfPlaceholder.classList.remove("hidden");
-      currentPdfText = null;
-    });
-
-    function saveCurrentChat() {
-      if (currentChatIndex >= 0 && chats[currentChatIndex]) {
-        let msgs = Array.from(chatMessages.children).map((el) => {
-          let text = el.querySelector("p")?.innerText || "";
-          let isUser = el.classList.contains("justify-end");
-          return { text, isUser };
-        });
-        chats[currentChatIndex].messages = msgs;
-        saveToStorage();
-      }
+      return newChat;
     }
+
+    async function ensureActiveChat() {
+      if (currentChatId && currentChatIndex >= 0 && chats[currentChatIndex]) {
+        return chats[currentChatIndex];
+      }
+      return await createNewChat();
+    }
+
+    newchatBtn.addEventListener("click", async () => {
+      try {
+        await createNewChat();
+      } catch (error) {
+        addMessage(`Could not create session: ${error.message}`, false);
+      }
+    });
 
     function renderChatButtons() {
       chatsarea.innerHTML = "";
       chats.forEach((chat, i) => {
         const chatBtn = document.createElement("div");
-        chatBtn.className = `flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer group
-          ${i === currentChatIndex ? "bg-blue-600" : "hover:bg-gray-800"}`;
+        chatBtn.className = `flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer group transition-colors ${
+          i === currentChatIndex ? "bg-[#9d6fb3] text-white" : "hover:bg-gray-800 text-gray-300"
+        }`;
 
-        const label = chat.pdfFilename
-          ? `${chat.pdfFilename.slice(0, 20)}...`
-          : `Chat ${i + 1}`;
+        const labelText = chat.pdfFilename || `Chat ${i + 1}`;
+        const label = document.createElement("span");
+        label.className = "text-sm truncate pr-2";
+        label.textContent = labelText;
 
-        chatBtn.innerHTML = `
-          <span class="text-sm truncate">${label}</span>
-          <button class="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-400 transition-opacity delete-chat-btn">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-          </button>
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.title = "Delete chat";
+        delBtn.className =
+          "opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-300 transition-opacity shrink-0";
+        delBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
         `;
 
-        chatBtn.addEventListener("click", (e) => {
-          if (!e.target.closest('.delete-chat-btn')) {
-            saveCurrentChat();
-            currentChatIndex = i;
-            currentChatId = chat.chat_id;
-            renderChatButtons();
-            loadChat();
+        chatBtn.addEventListener("click", () => {
+          currentChatIndex = i;
+          currentChatId = chat.chat_id;
+          saveToStorage();
+          renderChatButtons();
+          loadChat();
+        });
+
+        delBtn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const deletedId = chat.chat_id;
+          chats.splice(i, 1);
+
+          if (currentChatIndex === i) {
+            currentChatIndex = chats.length > 0 ? Math.min(i, chats.length - 1) : -1;
+          } else if (currentChatIndex > i) {
+            currentChatIndex -= 1;
+          }
+          currentChatId = currentChatIndex >= 0 ? chats[currentChatIndex].chat_id : null;
+
+          saveToStorage();
+          renderChatButtons();
+          loadChat();
+
+          if (deletedId) {
+            fetch(`${API_BASE_URL}/session/${deletedId}`, { method: "DELETE" }).catch(() => {});
           }
         });
 
-        chatBtn.querySelector(".delete-chat-btn").onclick = (e) => {
-          e.stopPropagation();
-          chats.splice(i, 1);
-          if (currentChatIndex === i) {
-            currentChatIndex = -1;
-            currentChatId = null;
-            chatMessages.innerHTML = "";
-            welcomeScreen.classList.remove("hidden");
-            chatMessages.classList.add("hidden");
-          }
-          saveToStorage();
-          renderChatButtons();
-        };
-
+        chatBtn.appendChild(label);
+        chatBtn.appendChild(delBtn);
         chatsarea.appendChild(chatBtn);
       });
     }
 
+    function resetPdfViewer() {
+      pdfViewer.src = "";
+      pdfViewer.classList.add("hidden");
+      pdfPlaceholder.classList.remove("hidden");
+      pdfHeader.classList.add("hidden");
+      pdfHeader.classList.remove("flex");
+      pdfFileNameLabel.textContent = "";
+    }
+
+    function showPdfInViewer(blobOrUrl, filename) {
+      const url = typeof blobOrUrl === "string" ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+      pdfViewer.src = url;
+      pdfViewer.classList.remove("hidden");
+      pdfPlaceholder.classList.add("hidden");
+      if (filename) {
+        pdfFileNameLabel.textContent = filename;
+        pdfHeader.classList.remove("hidden");
+        pdfHeader.classList.add("flex");
+      }
+    }
+
     function loadChat() {
       chatMessages.innerHTML = "";
+      chatmess.innerHTML = "";
+      chatmessshort.innerHTML = "";
+      chatmesslong.innerHTML = "";
 
       if (currentChatIndex < 0 || !chats[currentChatIndex]) {
         welcomeScreen.classList.remove("hidden");
         chatMessages.classList.add("hidden");
-        // Hide PDF when no chat is selected
-        pdfViewer.classList.add("hidden");
-        pdfPlaceholder.classList.remove("hidden");
+        resetQuizViews();
+        resetPdfViewer();
         return;
       }
 
-      const messages = chats[currentChatIndex].messages || [];
-      currentChatId = chats[currentChatIndex].chat_id;
+      const activeChat = chats[currentChatIndex];
+      currentChatId = activeChat.chat_id;
 
-      // Show PDF if it was uploaded for this chat
-      if (chats[currentChatIndex].pdfUploaded && chats[currentChatIndex].pdfData) {
+      // Restore PDF preview if stored
+      if (activeChat.pdfUploaded && activeChat.pdfData) {
         try {
-          const blob = new Blob([Uint8Array.from(atob(chats[currentChatIndex].pdfData), c => c.charCodeAt(0))], { type: 'application/pdf' });
-          const url = URL.createObjectURL(blob);
-          pdfViewer.src = url;
-          pdfViewer.classList.remove("hidden");
-          pdfPlaceholder.classList.add("hidden");
-          pdfViewer.onload = () => URL.revokeObjectURL(url);
-        } catch (e) {
-          console.warn("Could not restore PDF display:", e);
-          pdfViewer.classList.add("hidden");
-          pdfPlaceholder.classList.remove("hidden");
+          const bytes = Uint8Array.from(atob(activeChat.pdfData), (c) => c.charCodeAt(0));
+          const blob = new Blob([bytes], { type: "application/pdf" });
+          showPdfInViewer(blob, activeChat.pdfFilename || "Uploaded PDF");
+        } catch (err) {
+          console.warn("Could not restore PDF preview:", err);
+          resetPdfViewer();
         }
+      } else if (activeChat.pdfUploaded && activeChat.pdfFilename) {
+        resetPdfViewer();
+        pdfFileNameLabel.textContent = `${activeChat.pdfFilename} (uploaded)`;
+        pdfHeader.classList.remove("hidden");
+        pdfHeader.classList.add("flex");
       } else {
-        pdfViewer.classList.add("hidden");
-        pdfPlaceholder.classList.remove("hidden");
+        resetPdfViewer();
       }
 
+      // Restore messages
+      const messages = activeChat.messages || [];
       if (messages.length === 0) {
         welcomeScreen.classList.remove("hidden");
         chatMessages.classList.add("hidden");
       } else {
         welcomeScreen.classList.add("hidden");
         chatMessages.classList.remove("hidden");
-        messages.forEach((msg) => addMessage(msg.text, msg.isUser));
+        messages.forEach((msg) => appendMessageToDOM(msg.text, msg.isUser));
+      }
+
+      // Restore generated questions if present
+      resetQuizViews();
+      if (Array.isArray(activeChat.mcqs) && activeChat.mcqs.length > 0) {
+        renderMCQs(activeChat.mcqs, false);
+      }
+      if (Array.isArray(activeChat.short_questions) && activeChat.short_questions.length > 0) {
+        renderWrittenQuestions("short", activeChat.short_questions, false);
+      }
+      if (Array.isArray(activeChat.long_questions) && activeChat.long_questions.length > 0) {
+        renderWrittenQuestions("long", activeChat.long_questions, false);
       }
     }
 
-    function switchTab(tabName) {
-      document.querySelectorAll(".tab-btn").forEach((btn) => {
-        btn.classList.remove("active", "bg-[#9d6fb3]", "text-white");
-        btn.classList.add("text-gray-400", "hover:text-white");
-      });
+    function resetQuizViews() {
+      newest.classList.add("flex", "justify-center", "items-center");
+      welcomemcq.classList.remove("hidden");
+      chatmess.classList.add("hidden");
 
-      const activeBtn = document.querySelector(`[data-tab="${tabName}"]`);
-      if (activeBtn) {
-        activeBtn.classList.add("active", "bg-[#9d6fb3]", "text-white");
-        activeBtn.classList.remove("text-gray-400", "hover:text-white");
-      }
+      shortWrapper.classList.add("flex", "justify-center", "items-center");
+      welcomeshort.classList.remove("hidden");
+      chatmessshort.classList.add("hidden");
+
+      longWrapper.classList.add("flex", "justify-center", "items-center");
+      welcomelong.classList.remove("hidden");
+      chatmesslong.classList.add("hidden");
+    }
+
+    // ==================== TABS ====================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle("active", isActive);
+        btn.classList.toggle("bg-[#9d6fb3]", isActive);
+        btn.classList.toggle("text-white", isActive);
+        btn.classList.toggle("text-gray-400", !isActive);
+        btn.classList.toggle("hover:text-white", !isActive);
+      });
 
       const workspaces = {
         chat: document.getElementById("messagesContainer"),
@@ -653,47 +775,67 @@
         long: document.getElementById("longsection"),
       };
 
-      Object.keys(workspaces).forEach((key) => {
-        const el = workspaces[key];
-        if (!el) return;
-        el.classList.toggle("hidden", key !== tabName);
+      Object.entries(workspaces).forEach(([key, el]) => {
+        if (el) el.classList.toggle("hidden", key !== tabName);
       });
 
       const chatsinput = document.getElementById("chatsinput");
       if (chatsinput) {
         chatsinput.classList.toggle("hidden", tabName !== "chat");
       }
-
-      if (tabName === "chat") loadChat();
     }
 
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // ==================== CHAT MESSAGES ====================
     textarea.addEventListener("input", () => {
       textarea.style.height = "auto";
       textarea.style.height = Math.min(textarea.scrollHeight, 128) + "px";
       sendButton.disabled = !textarea.value.trim();
     });
 
-    function addMessage(text, isUser = true) {
+    function appendMessageToDOM(text, isUser = true) {
       welcomeScreen.classList.add("hidden");
       chatMessages.classList.remove("hidden");
 
       const msg = document.createElement("div");
       msg.className = `flex ${isUser ? "justify-end" : "justify-start"}`;
-      msg.innerHTML = `
-        <div class="${isUser ? "bg-blue-600" : "bg-gray-800"} rounded-2xl px-4 py-3 max-w-[80%]">
-          <p class="text-sm whitespace-pre-wrap">${text}</p>
-        </div>
-      `;
+
+      const bubble = document.createElement("div");
+      bubble.className = `${
+        isUser ? "bg-[#9d6fb3] text-white" : "bg-gray-800/90 text-gray-100 border border-gray-700/60"
+      } rounded-2xl px-4 py-3 max-w-[85%]`;
+
+      const p = document.createElement("p");
+      p.className = "text-sm whitespace-pre-wrap leading-relaxed";
+      p.textContent = text;
+
+      bubble.appendChild(p);
+      msg.appendChild(bubble);
       chatMessages.appendChild(msg);
       messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      return msg;
+    }
+
+    function addMessage(text, isUser = true) {
+      appendMessageToDOM(text, isUser);
+      if (currentChatIndex >= 0 && chats[currentChatIndex]) {
+        chats[currentChatIndex].messages = chats[currentChatIndex].messages || [];
+        chats[currentChatIndex].messages.push({ text, isUser });
+        saveToStorage();
+      }
     }
 
     async function sendMessage() {
       const text = textarea.value.trim();
       if (!text) return;
 
-      if (!currentChatId) {
-        addMessage("⚠️ Please create a new chat first!", false);
+      try {
+        await ensureActiveChat();
+      } catch (err) {
+        appendMessageToDOM(`Could not start a chat session: ${err.message}`, false);
         return;
       }
 
@@ -702,35 +844,47 @@
       textarea.style.height = "auto";
       sendButton.disabled = true;
 
+      const thinkingEl = appendMessageToDOM("Thinking...", false);
+
       try {
-        const res = await fetch(`${API_BASE_URL}/chat/${currentChatId}`, {
+        let res = await fetch(`${API_BASE_URL}/chat/${currentChatId}`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ prompt: text })
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: text }),
         });
 
-
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-
-        const data = await res.json();
-        // after `const data = await res.json();`
-        console.log('chat response', data);
-
-        let answerText = 'No answer';
-        if (Array.isArray(data)) {
-          answerText = data[0]?.answer || JSON.stringify(data[0]) || JSON.stringify(data);
-        } else if (typeof data === 'object' && data !== null) {
-          answerText = data.answer ?? data.response ?? JSON.stringify(data);
-        } else {
-          answerText = String(data);
+        // Recover smoothly if backend session is missing
+        if (res.status === 404) {
+          const recreated = await fetch(
+            `${API_BASE_URL}/session?user_id=${encodeURIComponent(currentUserId)}`,
+            { method: "POST" }
+          );
+          if (recreated.ok) {
+            const newData = await recreated.json();
+            chats[currentChatIndex].chat_id = newData.chat_id;
+            chats[currentChatIndex].pdfUploaded = false;
+            currentChatId = newData.chat_id;
+            saveToStorage();
+            res = await fetch(`${API_BASE_URL}/chat/${currentChatId}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ prompt: text }),
+            });
+          }
         }
 
+        if (!res.ok) {
+          throw new Error(await readErrorMessage(res));
+        }
+
+        const data = await res.json();
+        const answerText = data.answer ?? data.response ?? JSON.stringify(data);
+        thinkingEl.remove();
         addMessage(answerText, false);
       } catch (error) {
-        console.error("❌ Error sending message:", error);
-        addMessage(`Error: ${error.message}. Is your backend running?`, false);
+        console.error("Error sending message:", error);
+        thinkingEl.remove();
+        addMessage(`Error: ${error.message}. Make sure the FastAPI backend is running on ${API_BASE_URL}.`, false);
       }
     }
 
@@ -742,30 +896,35 @@
       }
     });
 
-
+    // ==================== PDF UPLOAD ====================
     async function handlePDF(file) {
       if (!file) return;
 
       const isPdf =
-        (file.type && file.type === "application/pdf") ||
+        file.type === "application/pdf" ||
         (file.name && file.name.toLowerCase().endsWith(".pdf"));
 
       if (!isPdf) {
-        alert("Please upload a PDF file");
+        alert("Please upload a valid PDF file.");
         return;
       }
 
-      const url = URL.createObjectURL(file);
-      pdfViewer.src = url;
-      pdfViewer.classList.remove("hidden");
-      pdfPlaceholder.classList.add("hidden");
-      pdfViewer.onload = () => URL.revokeObjectURL(url);
+      try {
+        await ensureActiveChat();
+      } catch (err) {
+        addMessage(`Failed to create chat session: ${err.message}`, false);
+        return;
+      }
 
-      // Store PDF as base64 for persistence
+      showPdfInViewer(file, file.name);
+
       const reader = new FileReader();
       reader.onload = async (e) => {
         if (chats[currentChatIndex]) {
-          chats[currentChatIndex].pdfData = e.target.result.split(',')[1]; // Store only base64 part
+          const result = e.target?.result;
+          if (typeof result === "string" && result.includes(",")) {
+            chats[currentChatIndex].pdfData = result.split(",")[1];
+          }
         }
         await uploadPdfToBackend(file);
       };
@@ -773,469 +932,495 @@
     }
 
     async function uploadPdfToBackend(file) {
-      if (!currentChatId) {
-        addMessage(" Please create a new chat first!", false);
-        return;
-      }
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const statusEl = appendMessageToDOM(`Uploading "${file.name}" and extracting text...`, false);
 
       try {
-        const formData = new FormData();
-        formData.append("file", file);
-
-        addMessage("Uploading PDF and extracting text...", false);
-
-        const response = await fetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
+        let response = await fetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
           method: "POST",
           body: formData,
         });
 
+        if (response.status === 404) {
+          const recreated = await fetch(
+            `${API_BASE_URL}/session?user_id=${encodeURIComponent(currentUserId)}`,
+            { method: "POST" }
+          );
+          if (recreated.ok) {
+            const newData = await recreated.json();
+            chats[currentChatIndex].chat_id = newData.chat_id;
+            currentChatId = newData.chat_id;
+            response = await fetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
+              method: "POST",
+              body: formData,
+            });
+          }
+        }
+
         if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+          throw new Error(await readErrorMessage(response));
         }
 
         const data = await response.json();
-
+        statusEl.remove();
 
         if (chats[currentChatIndex]) {
           chats[currentChatIndex].pdfUploaded = true;
-          chats[currentChatIndex].pdfFilename = data.filename;
+          chats[currentChatIndex].pdfFilename = data.filename || file.name;
           saveToStorage();
           renderChatButtons();
         }
 
-        addMessage("PDF uploaded successfully! You can now generate questions.", false);
-        return data;
+        addMessage(
+          `Uploaded "${data.filename || file.name}" (${data.characters_extracted || 0} characters extracted). You can now chat or generate questions!`,
+          false
+        );
       } catch (error) {
-        console.error(" Upload error:", error);
-        addMessage(` Error uploading PDF: ${error.message}`, false);
-        throw error;
+        console.error("Upload error:", error);
+        statusEl.remove();
+        addMessage(`Error uploading PDF: ${error.message}`, false);
       }
     }
 
     pdfZone.addEventListener("click", () => pdfInput.click());
+    replacePdfBtn.addEventListener("click", () => pdfInput.click());
     pdfInput.addEventListener("change", (e) => handlePDF(e.target.files[0]));
     pdfUpload.addEventListener("change", (e) => handlePDF(e.target.files[0]));
 
     pdfZone.addEventListener("dragover", (e) => {
       e.preventDefault();
-      pdfZone.classList.add("border-blue-500", "bg-blue-500/10");
+      pdfZone.classList.add("border-[#9d6fb3]", "bg-purple-500/10");
     });
 
     pdfZone.addEventListener("dragleave", () => {
-      pdfZone.classList.remove("border-blue-500", "bg-blue-500/10");
+      pdfZone.classList.remove("border-[#9d6fb3]", "bg-purple-500/10");
     });
 
     pdfZone.addEventListener("drop", (e) => {
       e.preventDefault();
-      pdfZone.classList.remove("border-blue-500", "bg-blue-500/10");
+      pdfZone.classList.remove("border-[#9d6fb3]", "bg-purple-500/10");
       handlePDF(e.dataTransfer.files[0]);
     });
 
+    // ==================== QUESTION GENERATION ====================
+    function setGenerateButtonsDisabled(disabled) {
+      document.querySelectorAll(".gen-btn").forEach((btn) => {
+        btn.disabled = disabled;
+        btn.classList.toggle("opacity-50", disabled);
+      });
+    }
 
-    async function generateMCQs(count) {
-      if (!currentChatId) {
-        alert("Please create a new chat first!");
-        return;
-      }
-
-      if (!chats[currentChatIndex]?.pdfUploaded) {
+    async function generateQuestions(type, count) {
+      if (!currentChatId || !chats[currentChatIndex]?.pdfUploaded) {
         alert("Please upload a PDF first!");
         return;
       }
 
-      newest.classList.remove("flex", "justify-center", "items-center");
-      welcomemcq?.classList.add("hidden");
-      chatmess.classList.remove("hidden");
+      const config = {
+        mcq: {
+          wrapper: newest,
+          welcome: welcomemcq,
+          container: chatmess,
+          label: "MCQs",
+          storageKey: "mcqs",
+        },
+        short: {
+          wrapper: shortWrapper,
+          welcome: welcomeshort,
+          container: chatmessshort,
+          label: "Short Questions",
+          storageKey: "short_questions",
+        },
+        long: {
+          wrapper: longWrapper,
+          welcome: welcomelong,
+          container: chatmesslong,
+          label: "Long Questions",
+          storageKey: "long_questions",
+        },
+      }[type];
 
-      // Append a loading indicator instead of wiping existing MCQs so we can append new ones
-      const loader = document.createElement('div');
-      loader.id = 'mcq-loader';
-      loader.className = 'text-center p-8';
-      loader.textContent = '⏳ Generating MCQs...';
-      chatmess.appendChild(loader);
+      config.wrapper.classList.remove("flex", "justify-center", "items-center");
+      config.welcome.classList.add("hidden");
+      config.container.classList.remove("hidden");
+
+      const loader = document.createElement("div");
+      loader.className = "text-center p-6 text-sm text-purple-300 animate-pulse";
+      loader.textContent = `Generating ${count} ${config.label} with Groq...`;
+      config.container.appendChild(loader);
+      setGenerateButtonsDisabled(true);
 
       try {
         const response = await fetch(
-          `${API_BASE_URL}/generate/${currentChatId}?typeof=${"mcq"}&count=${count}`,
+          `${API_BASE_URL}/generate/${currentChatId}?typeof=${encodeURIComponent(type)}&count=${count}`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" }
+            headers: { "Content-Type": "application/json" },
           }
         );
 
         if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+          throw new Error(await readErrorMessage(response));
         }
 
         const data = await response.json();
-        console.log("Generated MCQs:", data);
+        loader.remove();
 
-        // Append new MCQs to existing ones
-        renderMCQs(data, true);
+        const items = Array.isArray(data[config.storageKey])
+          ? data[config.storageKey]
+          : Array.isArray(data)
+          ? data
+          : [];
 
-        // remove loader if present
-        const loaderEl = document.getElementById('mcq-loader');
-        if (loaderEl) loaderEl.remove();
+        if (chats[currentChatIndex]) {
+          chats[currentChatIndex][config.storageKey] = [
+            ...(chats[currentChatIndex][config.storageKey] || []),
+            ...items,
+          ];
+          saveToStorage();
+        }
+
+        if (type === "mcq") {
+          renderMCQs(items, true);
+        } else {
+          renderWrittenQuestions(type, items, true);
+        }
       } catch (error) {
-        console.error(" MCQ generation error:", error);
-        // remove loader if present
-        const loaderEl = document.getElementById('mcq-loader');
-        if (loaderEl) loaderEl.remove();
-        chatmess.innerHTML = `<div class="text-center p-8 text-red-400"> Error: ${error.message}</div>`;
+        console.error(`${type} generation error:`, error);
+        loader.remove();
+        const errDiv = document.createElement("div");
+        errDiv.className =
+          "p-4 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-sm text-center";
+        errDiv.textContent = `Error generating ${config.label}: ${error.message}`;
+        config.container.appendChild(errDiv);
+      } finally {
+        setGenerateButtonsDisabled(false);
       }
     }
 
-    function renderMCQs(data, append = true) {
-      console.log("=== RENDER MCQS DEBUG ===");
-      console.log("Full data object:", data);
-      console.log("data.mcqs exists?", !!data.mcqs);
-      console.log("data.mcqs is array?", Array.isArray(data.mcqs));
-      console.log("append?", append);
-      console.log("========================");
-      const chatmess = document.getElementById("chatmess");
+    document.querySelectorAll(".gen-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const type = btn.dataset.generateType;
+        const count = parseInt(btn.dataset.count, 10);
+        generateQuestions(type, count);
+      });
+    });
 
-      // If not appending, clear previous MCQs
+    // ==================== MCQ RENDERING & CHECKING ====================
+    function normalizeCorrectLetter(correctValue, opts) {
+      if (!correctValue) return "";
+      const trimmed = String(correctValue).trim();
+      const upper = trimmed.toUpperCase();
+      if (/^[A-D]$/.test(upper)) return upper;
+      const letterMatch = upper.match(/^([A-D])[).:\s]/);
+      if (letterMatch) return letterMatch[1];
+
+      const idx = opts.findIndex((o) => String(o).trim().toLowerCase() === trimmed.toLowerCase());
+      return idx >= 0 ? String.fromCharCode(65 + idx) : upper;
+    }
+
+    function renderMCQs(data, append = true) {
+      const mcqsArray = Array.isArray(data) ? data : data?.mcqs || [];
       if (!append) chatmess.innerHTML = "";
 
-      // Normalize possible response shapes into an array of MCQs
-      let mcqsArray = [];
-      if (Array.isArray(data)) {
-        mcqsArray = data;
-      } else if (data && Array.isArray(data.mcqs)) {
-        mcqsArray = data.mcqs;
-      } else if (typeof data === 'string') {
-        try {
-          const parsed = JSON.parse(data);
-          if (Array.isArray(parsed)) mcqsArray = parsed;
-          else if (parsed && Array.isArray(parsed.mcqs)) mcqsArray = parsed.mcqs;
-        } catch (e) {
-          console.warn("Could not parse string response as JSON", e);
-        }
-      } else if (data && typeof data.mcqs === 'string') {
-        try {
-          const parsed = JSON.parse(data.mcqs);
-          if (Array.isArray(parsed)) mcqsArray = parsed;
-        } catch (e) {
-          console.warn("Could not parse data.mcqs as JSON", e);
-        }
-      }
-
-      if (!mcqsArray || mcqsArray.length === 0) {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'text-center p-8 text-yellow-400';
-        placeholder.textContent = 'No MCQs found in response. Please ensure the AI returns valid JSON in the expected format.';
+      if (mcqsArray.length > 0) {
+        newest.classList.remove("flex", "justify-center", "items-center");
+        welcomemcq.classList.add("hidden");
+        chatmess.classList.remove("hidden");
+      } else if (chatmess.children.length === 0) {
+        const placeholder = document.createElement("div");
+        placeholder.className = "text-center p-6 text-amber-300 text-sm";
+        placeholder.textContent = "No MCQs were returned. Please try generating again.";
         chatmess.appendChild(placeholder);
         return;
       }
 
-      // Determine numbering offset (do not reset numbers when appending)
-      const existingCount = chatmess.querySelectorAll('.questionblock').length;
+      const existingCount = chatmess.querySelectorAll(".questionblock").length;
 
       mcqsArray.forEach((mcq, i) => {
         const questionNumber = existingCount + i + 1;
+        const opts = Array.isArray(mcq.options)
+          ? mcq.options
+          : mcq.options
+          ? Object.values(mcq.options)
+          : [];
+        const correctLetter = normalizeCorrectLetter(mcq.correct, opts);
+
+        const card = document.createElement("div");
+        card.className = "p-4 rounded-xl bg-gray-800/60 border border-gray-700/60 text-sm text-gray-200 w-full";
+
         const block = document.createElement("div");
-        block.className = "m-4 p-4 rounded-lg bg-gray-800/60 text-sm text-gray-200 w-4/5";
+        block.className = "questionblock space-y-3";
 
-        // Support both { options: { A: '...', B: '...' } } and { options: ['opt1','opt2'] }
-        const opts = Array.isArray(mcq.options) ? mcq.options : (mcq.options ? Object.values(mcq.options) : []);
+        const qTitle = document.createElement("p");
+        qTitle.className = "font-semibold text-white leading-relaxed";
+        qTitle.textContent = `${questionNumber}. ${mcq.question || "Question"}`;
+        block.appendChild(qTitle);
 
-        const optionsHtml = opts.length > 0 ? opts.map((val, idx) => {
+        const optionsList = document.createElement("div");
+        optionsList.className = "space-y-2.5";
+
+        const optionEntries = [];
+
+        opts.forEach((val, idx) => {
           const optionLetter = String.fromCharCode(65 + idx);
-          return `
-            <div class="option-wrapper relative mb-8">
-              <span class="result-tag absolute -bottom-6 left-2 text-sm font-semibold"></span>
-              <div id="q${questionNumber}-opt${idx}" 
-                   class="optionblock border-4 border-blue-800/30 rounded-xl p-4 transition-all">
-                <button id="q${questionNumber}-opt${idx}-btn"
-                        onclick="checkAnswer(${questionNumber}, '${optionLetter}', '${mcq.correct || ''}')"
-                        class="text-blue-500 hover:text-blue-400 w-full text-left">
-                  ${optionLetter}. ${val}
-                </button>
-              </div>
-            </div>
-          `;
-        }).join("") : '<div class="text-gray-400">No options provided</div>';
+          const optBox = document.createElement("div");
+          optBox.className =
+            "border-2 border-gray-700 hover:border-[#9d6fb3] rounded-xl transition-all bg-gray-900/50";
 
-        block.innerHTML = `
-          <div class="questionblock">
-            <p class="font-semibold mb-4">${questionNumber}. ${mcq.question || "Sample question"}</p>
-            ${optionsHtml}
-            ${mcq.explanation ? `<div class="mt-4 p-3 bg-gray-700/50 rounded hidden explanation-${questionNumber}">
-              <p class="text-xs text-gray-300"> ${mcq.explanation}</p>
-            </div>` : ''}
-          </div>
-        `;
+          const optBtn = document.createElement("button");
+          optBtn.type = "button";
+          optBtn.className =
+            "w-full text-left px-4 py-3 text-gray-200 hover:text-white flex items-start justify-between gap-3 cursor-pointer";
 
-        chatmess.appendChild(block);
-      });
-    }
+          const textSpan = document.createElement("span");
+          textSpan.textContent = `${optionLetter}. ${val}`;
 
-    function checkAnswer(questionNum, selected, correct) {
-      const optionCount = 4;
+          const badgeSpan = document.createElement("span");
+          badgeSpan.className = "text-xs font-semibold shrink-0 hidden";
 
-      for (let i = 0; i < optionCount; i++) {
-        const optionLetter = String.fromCharCode(65 + i);
-        const block = document.getElementById(`q${questionNum}-opt${i}`);
-        const button = document.getElementById(`q${questionNum}-opt${i}-btn`);
-        const wrapper = block?.parentElement;
-        const tag = wrapper?.querySelector(".result-tag");
+          optBtn.appendChild(textSpan);
+          optBtn.appendChild(badgeSpan);
+          optBox.appendChild(optBtn);
+          optionsList.appendChild(optBox);
 
-        if (!block || !button) continue;
+          optionEntries.push({ optionLetter, optBox, optBtn, badgeSpan });
+        });
 
-        button.disabled = true;
-        block.classList.remove("border-green-800/80", "border-red-800/80");
-        block.classList.add("border-blue-800/30");
-
-        if (tag) {
-          tag.textContent = "";
-          tag.className = "result-tag absolute -bottom-6 left-2 text-sm font-semibold";
+        const explanationBox = document.createElement("div");
+        explanationBox.className =
+          "hidden mt-3 p-3 bg-gray-900/80 border border-gray-700 rounded-lg text-xs text-gray-300 leading-relaxed";
+        if (mcq.explanation) {
+          explanationBox.innerHTML = `<strong class="text-purple-300">Explanation:</strong> ${escapeHtml(
+            mcq.explanation
+          )}`;
         }
 
-        if (optionLetter === correct) {
-          block.classList.replace("border-blue-800/30", "border-green-800/80");
-          if (tag) {
-            tag.textContent = "✓ Correct";
-            tag.classList.add("text-green-400");
-          }
-        } else if (optionLetter === selected) {
-          block.classList.replace("border-blue-800/30", "border-red-800/80");
-          if (tag) {
-            tag.textContent = "✗ Wrong";
-            tag.classList.add("text-red-400");
-          }
-        }
-      }
+        optionEntries.forEach(({ optionLetter }) => {
+          const entry = optionEntries.find((e) => e.optionLetter === optionLetter);
+          entry.optBtn.addEventListener("click", () => {
+            optionEntries.forEach((item) => {
+              item.optBtn.disabled = true;
+              item.optBtn.classList.remove("cursor-pointer");
+              item.optBox.classList.remove("border-gray-700", "hover:border-[#9d6fb3]");
 
+              if (item.optionLetter === correctLetter) {
+                item.optBox.classList.add("border-emerald-500", "bg-emerald-500/10");
+                item.badgeSpan.textContent = "✓ Correct";
+                item.badgeSpan.className = "text-xs font-semibold text-emerald-400 shrink-0";
+              } else if (item.optionLetter === optionLetter) {
+                item.optBox.classList.add("border-red-500", "bg-red-500/10");
+                item.badgeSpan.textContent = "✗ Wrong";
+                item.badgeSpan.className = "text-xs font-semibold text-red-400 shrink-0";
+              } else {
+                item.optBox.classList.add("border-gray-800", "opacity-70");
+              }
+            });
 
-      if (selected === correct) {
-        const jsConfetti = new JSConfetti();
-        jsConfetti.addConfetti();
-      }
-    }
-
-    window.checkAnswer = checkAnswer;
-    window.generateMCQs = generateMCQs;
-    window.switchTab = switchTab;
-
-    window.addEventListener("load", () => {
-      loadFromStorage();
-      renderChatButtons();
-      if (currentChatIndex >= 0) {
-        loadChat();
-      }
-    });
-    async function generateShorts(count) {
-      if (!currentChatId) {
-        alert("Please create a new chat first!");
-        return;
-      }
-
-      if (!chats[currentChatIndex]?.pdfUploaded) {
-        alert("Please upload a PDF first!");
-        return;
-      }
-
-      welcomeshort?.classList.add("hidden");
-      chatmessshort.classList.remove("hidden");
-
-      const loader = document.createElement('div');
-      loader.id = 'short-loader';
-      loader.className = 'text-center p-8';
-      loader.textContent = '⏳ Generating Shorts...';
-      chatmessshort.appendChild(loader);
-
-      try {
-        const response = await fetch(
-          `${API_BASE_URL}/generate/${currentChatId}?typeof=${"short"}&count=${count}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" }
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-        console.log("Generated Shorts:", data);
-
-        // Append new MCQs to existing ones
-        renderShorts(data, true);
-
-        // remove loader if present
-        const loaderEl = document.getElementById('short-loader');
-        if (loaderEl) loaderEl.remove();
-      } catch (error) {
-        console.error(" MCQ generation error:", error);
-        // remove loader if present
-        const loaderEl = document.getElementById('short-loader');
-        if (loaderEl) loaderEl.remove();
-        chatmess.innerHTML = `<div class="text-center p-8 text-red-400"> Error: ${error.message}</div>`;
-      }
-    }
-
-    function renderShorts(data, append = true) {
-      console.log("=== RENDER SHORTS DEBUG ===");
-      console.log("Full data object:", data);
-      console.log("data.short_questions exists?", !!data.short_questions);
-      console.log("data.short_questions is array?", Array.isArray(data.short_questions));
-      console.log("append?", append);
-      console.log("========================");
-
-      if (!append) chatmessshort.innerHTML = "";
-
-      let shortsArray = [];
-      if (Array.isArray(data)) {
-        shortsArray = data;
-      } else if (data && Array.isArray(data.short_questions)) {
-        shortsArray = data.short_questions;
-      } else if (typeof data === 'string') {
-        try {
-          const parsed = JSON.parse(data);
-          if (Array.isArray(parsed)) shortsArray = parsed;
-          else if (parsed && Array.isArray(parsed.short_questions)) shortsArray = parsed.short_questions;
-        } catch (e) {
-          console.warn("Could not parse string response as JSON", e);
-        }
-      } else if (data && typeof data.short_questions === 'string') {
-        try {
-          const parsed = JSON.parse(data.short_questions);
-          if (Array.isArray(parsed)) shortsArray = parsed;
-        } catch (e) {
-          console.warn("Could not parse data.short_questions as JSON", e);
-        }
-      }
-
-      console.log("Final shortsArray:", shortsArray);
-
-      if (!shortsArray || shortsArray.length === 0) {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'text-center p-8 text-yellow-400';
-        placeholder.textContent = 'No shorts found in response. Please ensure the AI returns valid JSON in the expected format.';
-        chatmessshort.appendChild(placeholder);
-        return;
-      }
-
-      const existingCount = chatmessshort.querySelectorAll('.questionblock').length;
-
-      shortsArray.forEach((shorts, i) => {
-        const questionNumber = existingCount + i + 1;
-        const block = document.createElement("div");
-        block.className = "m-4 p-4 rounded-lg bg-gray-800/60 text-sm text-gray-200 w-4/5";
-
-        block.innerHTML = `
-          <div class="questionblock">
-            <p class="font-semibold mb-4">${questionNumber}. ${shorts.question || "Sample question"}</p>
-            <div class="option-wrapper relative mb-8">
-              <span class="result-tag absolute -bottom-6 left-2 text-sm font-semibold"></span>
-              <div id="q${questionNumber}-short" 
-                   class="optionblock w-full border-4 border-blue-800/30 rounded-xl p-4 transition-all">
-                    <textarea id="q${questionNumber}-short-answer" class="w-full bg-black" rows="4" placeholder="Enter your answer..."></textarea>
-                    <button class="mt-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded" onclick="processAnswer(${questionNumber},'${shorts.question}')">Submit</button>
-              </div>
-            </div>
-            ${shorts.correct ? `<div class="mt-4 p-3 bg-gray-700/50 rounded hidden explanation-${questionNumber}">
-              <p class="text-xs text-gray-300"><strong>Answer:</strong> ${shorts.correct}</p>
-            </div>` : ''}
-          </div>
-        `;
-
-        chatmessshort.appendChild(block);
-      });
-    }
-    async function processAnswer(questionNum, short) {
-      const answerTextarea = document.getElementById(`q${questionNum}-short-answer`);
-      const userAnswer = answerTextarea.value.trim();
-
-      if (!userAnswer) {
-        alert("Please enter an answer before submitting.");
-        return;
-      }
-
-      await checkAnswershort(questionNum, short, userAnswer);
-    }
-    async function checkAnswershort(questionNum, question, userAnswer) {
-      try {
-        const response = await fetch(
-          `${API_BASE_URL}/shorts_check/${currentChatId}?question=${encodeURIComponent(question)}&answer=${encodeURIComponent(userAnswer)}`,
-          {
-            method: "POST",
-            body: JSON.stringify({ question: question, answer: userAnswer }),
-            headers: { "Content-Type": "application/json" }
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        let responseData = await response.json();
-        console.log("Short answer check response:", responseData);
-
-        if (responseData.question && Array.isArray(responseData.question)) {
-          responseData = responseData.question[0];
-        } else if (responseData.short_answer && Array.isArray(responseData.short_answer)) {
-          responseData = responseData.short_answer[0];
-        }
-
-        console.log("Processed response:", responseData);
-
-        const isCorrect = responseData.is_correct === true || responseData.is_correct === "correct";
-        const explanation = responseData.explanation || "No explanation provided";
-        const optionBlock = document.getElementById(`q${questionNum}-short`);
-
-        if (isCorrect) {
-          const jsConfetti = new JSConfetti();
-          jsConfetti.addConfetti();
-          if (optionBlock) {
-            optionBlock.classList.add('border-green-500');
-            optionBlock.classList.remove('border-blue-800/30');
-            const block = document.createElement("div");
-            block.innerHTML = `
-              <div class="w-full h-auto border-green-500 border-2 mt-4 p-3 rounded"><p class="w-full h-auto text-left font-mono text-gray-300">
-                ${explanation}</p></div>
-            `;
-            optionBlock.append(block);
-          }
-        }
-        else if (rresponseData.is_correct === "partial") {
-          if (optionBlock) {
-            optionBlock.classList.add('border-yellow-500');
-            optionBlock.classList.remove('border-blue-800/30');
-            const block = document.createElement("div");
-            block.innerHTML = `
-              <div class="w-full h-auto border-yellow-500 border-2 mt-4 p-3 rounded"><p class="w-full h-auto text-left font-mono text-gray-300">
-                ${explanation}</p></div>
-            `;
-            optionBlock.append(block);
-          }
-          else {
-            if (optionBlock) {
-              optionBlock.classList.add('border-red-500');
-              optionBlock.classList.remove('border-blue-800/30');
-              const block = document.createElement("div");
-              block.innerHTML = `
-              <div class="w-full h-auto border-red-500 border-2 mt-4 p-3 rounded"><p class="w-full h-auto text-left font-mono text-gray-300">
-                ${explanation}</p></div>
-            `;
-              optionBlock.append(block);
+            if (mcq.explanation) {
+              explanationBox.classList.remove("hidden");
             }
-          }
 
+            if (optionLetter === correctLetter) {
+              const jsConfetti = new JSConfetti();
+              jsConfetti.addConfetti();
+            }
+          });
+        });
 
-
+        block.appendChild(optionsList);
+        if (mcq.explanation) {
+          block.appendChild(explanationBox);
         }
-      }
-      catch (error) {
-        console.error("Short answer checking error:", error);
-      }
+        card.appendChild(block);
+        chatmess.appendChild(card);
+      });
     }
 
+    // ==================== SHORT & LONG QUESTIONS ====================
+    function renderWrittenQuestions(type, items, append = true) {
+      const isLong = type === "long";
+      const wrapper = isLong ? longWrapper : shortWrapper;
+      const welcome = isLong ? welcomelong : welcomeshort;
+      const container = isLong ? chatmesslong : chatmessshort;
 
+      if (!append) container.innerHTML = "";
 
+      if (items.length > 0) {
+        wrapper.classList.remove("flex", "justify-center", "items-center");
+        welcome.classList.add("hidden");
+        container.classList.remove("hidden");
+      } else if (container.children.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "text-center p-6 text-amber-300 text-sm";
+        empty.textContent = `No ${isLong ? "long" : "short"} questions were returned. Please try again.`;
+        container.appendChild(empty);
+        return;
+      }
 
+      const existingCount = container.querySelectorAll(".questionblock").length;
 
+      items.forEach((item, i) => {
+        const questionNumber = existingCount + i + 1;
+        const questionText = item.question || "Question";
+
+        const card = document.createElement("div");
+        card.className =
+          "p-4 rounded-xl bg-gray-800/60 border border-gray-700/60 text-sm text-gray-200 w-full";
+
+        const block = document.createElement("div");
+        block.className = "questionblock space-y-3";
+
+        const qTitle = document.createElement("p");
+        qTitle.className = "font-semibold text-white leading-relaxed";
+        qTitle.textContent = `${questionNumber}. ${questionText}`;
+        block.appendChild(qTitle);
+
+        const answerBox = document.createElement("div");
+        answerBox.className = "border-2 border-gray-700 rounded-xl p-3 bg-gray-900/60 space-y-3 transition-colors";
+
+        const answerInput = document.createElement("textarea");
+        answerInput.rows = isLong ? 6 : 3;
+        answerInput.placeholder = isLong
+          ? "Write a detailed answer..."
+          : "Enter your concise answer...";
+        answerInput.className =
+          "w-full bg-[#1a1520] border border-gray-700 focus:border-[#9d6fb3] focus:outline-none rounded-lg p-3 text-sm text-white resize-y";
+
+        const actionsRow = document.createElement("div");
+        actionsRow.className = "flex items-center justify-between gap-2 flex-wrap";
+
+        const submitBtn = document.createElement("button");
+        submitBtn.type = "button";
+        submitBtn.textContent = "Submit Answer";
+        submitBtn.className =
+          "px-4 py-2 bg-[#9d6fb3] hover:bg-[#8959a0] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer";
+
+        const revealBtn = document.createElement("button");
+        revealBtn.type = "button";
+        revealBtn.textContent = "Show Model Answer";
+        revealBtn.className =
+          "px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs rounded-lg transition-colors cursor-pointer";
+
+        actionsRow.appendChild(submitBtn);
+        if (item.correct) actionsRow.appendChild(revealBtn);
+
+        const feedbackBox = document.createElement("div");
+        feedbackBox.className = "hidden p-3 rounded-lg border text-xs leading-relaxed space-y-1";
+
+        const modelAnswerBox = document.createElement("div");
+        modelAnswerBox.className =
+          "hidden p-3 rounded-lg bg-gray-900/90 border border-gray-700 text-xs text-gray-300 leading-relaxed space-y-1";
+        if (item.correct) {
+          modelAnswerBox.innerHTML = `<p><strong class="text-purple-300">Model Answer:</strong> ${escapeHtml(
+            item.correct
+          )}</p>${
+            item.explanation
+              ? `<p class="text-gray-400"><strong>Rubric:</strong> ${escapeHtml(item.explanation)}</p>`
+              : ""
+          }`;
+        }
+
+        revealBtn.addEventListener("click", () => {
+          const isHidden = modelAnswerBox.classList.toggle("hidden");
+          revealBtn.textContent = isHidden ? "Show Model Answer" : "Hide Model Answer";
+        });
+
+        submitBtn.addEventListener("click", async () => {
+          const userAnswer = answerInput.value.trim();
+          if (!userAnswer) {
+            alert("Please enter an answer before submitting.");
+            return;
+          }
+
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Grading...";
+
+          try {
+            const response = await fetch(`${API_BASE_URL}/shorts_check/${currentChatId}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                question: questionText,
+                answer: userAnswer,
+                question_type: type,
+              }),
+            });
+
+            if (!response.ok) {
+              throw new Error(await readErrorMessage(response));
+            }
+
+            let data = await response.json();
+            if (Array.isArray(data.question)) data = data.question[0];
+            else if (Array.isArray(data.short_answer)) data = data.short_answer[0];
+
+            const status = String(data.is_correct || "").toLowerCase();
+            const explanation = data.explanation || "No feedback provided.";
+            const scoreBadge =
+              typeof data.score === "number" ? ` (Score: ${data.score}/100)` : "";
+
+            answerBox.classList.remove(
+              "border-gray-700",
+              "border-emerald-500",
+              "border-amber-500",
+              "border-red-500"
+            );
+            feedbackBox.classList.remove(
+              "hidden",
+              "border-emerald-500/60",
+              "bg-emerald-500/10",
+              "border-amber-500/60",
+              "bg-amber-500/10",
+              "border-red-500/60",
+              "bg-red-500/10"
+            );
+
+            if (status === "correct" || data.is_correct === true) {
+              answerBox.classList.add("border-emerald-500");
+              feedbackBox.classList.add("border-emerald-500/60", "bg-emerald-500/10");
+              feedbackBox.innerHTML = `<p class="font-semibold text-emerald-300">✓ Correct${escapeHtml(
+                scoreBadge
+              )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+              const jsConfetti = new JSConfetti();
+              jsConfetti.addConfetti();
+            } else if (status === "partial") {
+              answerBox.classList.add("border-amber-500");
+              feedbackBox.classList.add("border-amber-500/60", "bg-amber-500/10");
+              feedbackBox.innerHTML = `<p class="font-semibold text-amber-300">◐ Partially Correct${escapeHtml(
+                scoreBadge
+              )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+            } else {
+              answerBox.classList.add("border-red-500");
+              feedbackBox.classList.add("border-red-500/60", "bg-red-500/10");
+              feedbackBox.innerHTML = `<p class="font-semibold text-red-300">✗ Needs Improvement${escapeHtml(
+                scoreBadge
+              )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+            }
+          } catch (error) {
+            feedbackBox.className =
+              "p-3 rounded-lg border border-red-500/60 bg-red-500/10 text-xs text-red-200";
+            feedbackBox.textContent = `Error grading answer: ${error.message}`;
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit Answer";
+          }
+        });
+
+        answerBox.appendChild(answerInput);
+        answerBox.appendChild(actionsRow);
+        answerBox.appendChild(feedbackBox);
+        if (item.correct) answerBox.appendChild(modelAnswerBox);
+        block.appendChild(answerBox);
+        card.appendChild(block);
+        container.appendChild(card);
+      });
+    }
+
+    // ==================== INITIALIZATION ====================
+    switchTab("chat");
   </script>
 </body>
 

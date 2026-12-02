@@ -1,8 +1,8 @@
 {
+  "name": "quizzai",
+  "version": "1.0.0",
+  "description": "AI-powered PDF study assistant with Supabase Auth and LangChain + Groq backend",
   "dependencies": {
-    "firebase": "^12.6.0"
-  },
-  "devDependencies": {
-    "@types/firebase": "^2.4.32"
+    "@supabase/supabase-js": "^2.49.1"
   }
 }

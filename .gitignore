@@ -8,3 +8,4 @@ node_modules/
 .vscode
 QuizzAi/Backend/node_modules/
 QuizzAi/Backend/.env
+*.db

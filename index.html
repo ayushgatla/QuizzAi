@@ -4,126 +4,229 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
+  <link rel="icon" href="QuizzAi/icons/download-removebg-preview.png" type="image/png" />
   <link rel="stylesheet" href="QuizzAi/style.css" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script type="module" src="firebase.js"></script>
-  <script type="module" src="auth.js"></script>
   <title>QuizzAi - Learn by Practice</title>
 </head>
 
-<body class="min-h-screen bg-teal-300 relative overflow-hidden">
-  <!-- STAR BACKGROUND (should be behind everything) -->
-  <div class="star-container absolute inset-0 z-0">
+<body class="landing-page min-h-screen bg-teal-400 relative overflow-hidden">
+  <!-- Star Background -->
+  <div class="star-container absolute inset-0 z-0 pointer-events-none">
     <div class="star star-1"></div>
     <div class="star star-2"></div>
     <div class="star star-3"></div>
     <div class="star star-4"></div>
     <div class="star star-5"></div>
-    <div class="star star-3"></div>
-    <div class="star star-1"></div>
-    <div class="star star-2"></div>
-    <div class="star star-3"></div>
-    <div class="star star-1"></div>
-    <div class="star star-2"></div>
-    <div class="star star-3"></div>
-    <div class="star star-3"></div>
-    <div class="star star-1"></div>
-    <div class="star star-2"></div>
-    <div class="star star-3"></div>
-    <div class="star star-3"></div>
-    <div class="star star-1"></div>
-    <div class="star star-2"></div>
-    <div class="star star-3"></div>
-    <div class="star star-3"></div>
-    <div class="star star-1"></div>
-    <div class="star star-2"></div>
-    <div class="star star-3"></div>
+    <div class="star star-2" style="animation-delay: 8s; top: 12%;"></div>
+    <div class="star star-3" style="animation-delay: 1s; top: 44%;"></div>
+    <div class="star star-4" style="animation-delay: 4s; top: 66%;"></div>
+    <div class="star star-1" style="animation-delay: 9s; top: 78%;"></div>
+    <div class="star star-5" style="animation-delay: 6s; top: 26%;"></div>
   </div>
 
-  <!-- MAIN CONTENT -->
-  <div class="relative z-10 flex flex-col items-center justify-center min-h-screen">
-    <h2 id="text" class="text-shadows mb-10">WELCOME TO QUIZZAI !</h2>
+  <!-- Main Content -->
+  <main class="relative z-10 flex flex-col items-center justify-center min-h-screen px-4 py-10">
+    <h1 id="text" class="text-shadows mb-8 max-w-4xl">WELCOME TO QUIZZAI !</h1>
 
-    <div id="main" class="flex flex-col items-center justify-center mt-10">
-      <div id="continue" class="rounded-2xl flex justify-center items-center border-4 border-white p-3 cursor-pointer">
-        <button onclick="startauth()">Continue</button>
-      </div>
+    <div id="main" class="flex flex-col items-center justify-center w-full max-w-sm">
+      <button id="continueBtn" type="button"
+        class="pixel-btn rounded-2xl border-4 border-white px-8 py-3 text-xl font-bold tracking-wide cursor-pointer shadow-lg">
+        Continue
+      </button>
+
+      <!-- Auth Card (revealed on Continue) -->
+      <section id="authCard"
+        class="hidden w-full bg-[#1a1621]/95 backdrop-blur-md border border-white/15 rounded-2xl p-6 text-white shadow-2xl space-y-5">
+        <div class="flex flex-col items-center text-center space-y-2">
+          <img src="QuizzAi/icons/download-removebg-preview.png" alt="QuizzAi Logo" class="w-14 h-14 object-contain" />
+          <h2 class="text-xl font-bold">Sign in to QuizzAi</h2>
+          <p class="text-xs text-gray-400">Powered by Supabase Auth &amp; Groq AI</p>
+        </div>
+
+        <div id="supabaseWarning"
+          class="hidden text-xs bg-amber-500/15 border border-amber-400/40 text-amber-200 rounded-lg p-3 leading-relaxed">
+          Supabase is not configured yet. Add your <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in
+          <code>supabase.js</code>.
+          <div class="mt-2">
+            <a href="QuizzAi/index.html" class="underline font-semibold text-amber-100 hover:text-white">
+              Continue in local preview mode &rarr;
+            </a>
+          </div>
+        </div>
+
+        <div id="authError"
+          class="hidden text-xs bg-red-500/15 border border-red-400/40 text-red-200 rounded-lg p-3"></div>
+        <div id="authSuccess"
+          class="hidden text-xs bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 rounded-lg p-3"></div>
+
+        <button id="googleBtn" type="button"
+          class="w-full flex items-center justify-center gap-3 rounded-xl bg-white hover:bg-gray-100 text-gray-900 font-medium py-2.5 px-4 transition-colors cursor-pointer">
+          <img src="QuizzAi/icons/googleicon.png" alt="Google" class="h-5 w-5" />
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="flex items-center gap-3 text-xs text-gray-500">
+          <div class="flex-1 h-px bg-gray-700"></div>
+          <span>or use email</span>
+          <div class="flex-1 h-px bg-gray-700"></div>
+        </div>
+
+        <form id="emailAuthForm" class="space-y-3">
+          <div id="nameFieldWrapper" class="hidden">
+            <label for="fullNameInput" class="block text-xs text-gray-300 mb-1">Full Name</label>
+            <input id="fullNameInput" type="text" placeholder="Your name"
+              class="w-full rounded-lg bg-gray-900/90 border border-gray-700 focus:border-[#9d6fb3] focus:outline-none px-3 py-2 text-sm text-white" />
+          </div>
+
+          <div>
+            <label for="emailInput" class="block text-xs text-gray-300 mb-1">Email</label>
+            <input id="emailInput" type="email" required placeholder="you@example.com"
+              class="w-full rounded-lg bg-gray-900/90 border border-gray-700 focus:border-[#9d6fb3] focus:outline-none px-3 py-2 text-sm text-white" />
+          </div>
+
+          <div>
+            <label for="passwordInput" class="block text-xs text-gray-300 mb-1">Password</label>
+            <input id="passwordInput" type="password" required minlength="6" placeholder="••••••••"
+              class="w-full rounded-lg bg-gray-900/90 border border-gray-700 focus:border-[#9d6fb3] focus:outline-none px-3 py-2 text-sm text-white" />
+          </div>
+
+          <button id="emailSubmitBtn" type="submit"
+            class="w-full rounded-xl bg-[#9d6fb3] hover:bg-[#8959a0] text-white font-semibold py-2.5 text-sm transition-colors cursor-pointer">
+            Sign In
+          </button>
+        </form>
+
+        <div class="text-center text-xs text-gray-400">
+          <span id="togglePrompt">Don't have an account?</span>
+          <button id="toggleAuthModeBtn" type="button" class="text-[#c596dc] hover:underline font-medium ml-1">
+            Sign Up
+          </button>
+        </div>
+      </section>
     </div>
-  </div>
+  </main>
 
-  <script>
-    const text = document.getElementById("text");
-    const content = text.textContent.trim();
-    text.textContent = "";
-    let index = 0;
+  <script type="module">
+    import { isSupabaseConfigured } from "./supabase.js";
+    import {
+      signInWithGoogle,
+      signInWithEmail,
+      signUpWithEmail,
+      redirectIfAuthenticated,
+    } from "./auth.js";
 
-    function showNextChar() {
-      if (index < content.length) {
-        text.textContent += content[index];
-        index++;
-        setTimeout(showNextChar, 80);
+    const textEl = document.getElementById("text");
+    const fullTitle = textEl.textContent.trim();
+    textEl.textContent = "";
+    let charIndex = 0;
+
+    function typeTitle() {
+      if (charIndex < fullTitle.length) {
+        textEl.textContent += fullTitle[charIndex];
+        charIndex++;
+        setTimeout(typeTitle, 65);
       }
     }
-    showNextChar();
+    typeTitle();
 
-    function startauth() {
-      const cont = document.getElementById("continue");
-      cont.classList.add("hidden");
+    const continueBtn = document.getElementById("continueBtn");
+    const authCard = document.getElementById("authCard");
+    const supabaseWarning = document.getElementById("supabaseWarning");
+    const authError = document.getElementById("authError");
+    const authSuccess = document.getElementById("authSuccess");
+    const googleBtn = document.getElementById("googleBtn");
+    const emailAuthForm = document.getElementById("emailAuthForm");
+    const nameFieldWrapper = document.getElementById("nameFieldWrapper");
+    const fullNameInput = document.getElementById("fullNameInput");
+    const emailInput = document.getElementById("emailInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const emailSubmitBtn = document.getElementById("emailSubmitBtn");
+    const togglePrompt = document.getElementById("togglePrompt");
+    const toggleAuthModeBtn = document.getElementById("toggleAuthModeBtn");
 
-      const main = document.getElementById("main");
+    let isSignUpMode = false;
 
-      const loginpage = document.createElement("div");
-      loginpage.classList.add(
-        "w-64",
-        "h-72",
-        "bg-black",
-        "rounded-xl",
-        "flex",
-        "flex-col",
-        "gap-4",
-        "items-center",
-        "justify-center",
-        "text-white",
-        "p-4"
-      );
-
-      const logo = document.createElement("img");
-      logo.src = "QuizzAi/icons/download-removebg-preview.png";
-      logo.classList.add("w-16", "h-16", "mb-3");
-      loginpage.append(logo);
-
-      const title = document.createElement("div");
-      title.textContent = "Continue with Google";
-      loginpage.append(title);
-
-      const google = document.createElement("button");
-      google.id = "google";
-
-      const image = document.createElement("img");
-      image.src = "QuizzAi/icons/googleicon.png";
-      image.classList.add("h-6", "w-6");
-      google.append(image);
-
-      google.classList.add(
-        "rounded-xl",
-        "border-2",
-        "border-white",
-        "px-4",
-        "py-2",
-        "cursor-pointer",
-        "bg-white",
-        "text-black",
-        "hover:bg-gray-200"
-      );
-
-      loginpage.append(google);
-      main.append(loginpage);
-
-      import("./auth.js").then((module) => {
-        module.setupGoogleButton();
-      });
+    function showError(message) {
+      authSuccess.classList.add("hidden");
+      authError.textContent = message;
+      authError.classList.remove("hidden");
     }
+
+    function showSuccess(message) {
+      authError.classList.add("hidden");
+      authSuccess.textContent = message;
+      authSuccess.classList.remove("hidden");
+    }
+
+    function clearAlerts() {
+      authError.classList.add("hidden");
+      authSuccess.classList.add("hidden");
+    }
+
+    function openAuthCard() {
+      continueBtn.classList.add("hidden");
+      authCard.classList.remove("hidden");
+      if (!isSupabaseConfigured()) {
+        supabaseWarning.classList.remove("hidden");
+      }
+    }
+
+    continueBtn.addEventListener("click", openAuthCard);
+
+    toggleAuthModeBtn.addEventListener("click", () => {
+      clearAlerts();
+      isSignUpMode = !isSignUpMode;
+      nameFieldWrapper.classList.toggle("hidden", !isSignUpMode);
+      emailSubmitBtn.textContent = isSignUpMode ? "Create Account" : "Sign In";
+      togglePrompt.textContent = isSignUpMode ? "Already have an account?" : "Don't have an account?";
+      toggleAuthModeBtn.textContent = isSignUpMode ? "Sign In" : "Sign Up";
+    });
+
+    googleBtn.addEventListener("click", async () => {
+      clearAlerts();
+      googleBtn.disabled = true;
+      try {
+        await signInWithGoogle();
+      } catch (err) {
+        showError(err.message || "Google sign-in failed.");
+        googleBtn.disabled = false;
+      }
+    });
+
+    emailAuthForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAlerts();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      const fullName = fullNameInput.value.trim();
+
+      emailSubmitBtn.disabled = true;
+      const originalLabel = emailSubmitBtn.textContent;
+      emailSubmitBtn.textContent = isSignUpMode ? "Creating account..." : "Signing in...";
+
+      try {
+        if (isSignUpMode) {
+          const data = await signUpWithEmail(email, password, fullName);
+          if (data.session) {
+            window.location.href = "QuizzAi/index.html";
+          } else {
+            showSuccess("Account created! Check your email to confirm your address before signing in.");
+          }
+        } else {
+          await signInWithEmail(email, password);
+          window.location.href = "QuizzAi/index.html";
+        }
+      } catch (err) {
+        showError(err.message || "Authentication failed.");
+      } finally {
+        emailSubmitBtn.disabled = false;
+        emailSubmitBtn.textContent = originalLabel;
+      }
+    });
+
+    // Automatically forward already-authenticated users (including OAuth return)
+    redirectIfAuthenticated();
   </script>
 </body>
 

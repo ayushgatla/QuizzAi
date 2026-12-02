@@ -1,14 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Pixelify+Sans&display=swap");
-@media screen and(maxwidth : 720px) {
-  #dash {
-    position: fixed;
-    left: 0;
-    width: 18rem;
-    z-index: 3;
-    box-shadow: 1rem 3rem 4 rem;
-    height: 100vh;
-  }
-}
+@import url("https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap");
 
 *,
 *::before,
@@ -16,35 +6,22 @@
   box-sizing: border-box;
 }
 
-:root {
-  --color-primary: #ffffff;
-  --color-secondary: #e6e6e6;
-  --color-tertiary: #f8f8f8;
-  --color-quaternary: #f5f5f5;
-  --color-quinary: #e7e7e7;
-}
-
-body {
+body.landing-page {
   min-height: 100vh;
-  font-weight: 300;
-  font-size: 1.25rem;
-  overflow: hidden;
-  background-color: #eff8e2;
+  font-weight: 400;
+  overflow-x: hidden;
+  background-color: #19b8a9;
   position: relative;
 }
 
-.content {
-  display: flex;
-  align-content: center;
-  justify-content: center;
-}
-
 .text-shadows {
-  font-family: "Pixelify Sans", sans-serif; /* Or your chosen pixel font */
-  font-size: 7em;
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: clamp(2.25rem, 6.5vw, 5.25rem);
+  line-height: 1.1;
+  text-align: center;
   color: rgb(186, 255, 241);
   text-shadow: 1px 1px 0px rgb(225, 206, 216), 2px 2px 0px rgb(132, 119, 124),
-    3px 3px 0px #802, 4px 4px 0px #600, 5px 5px 5px rgba(0, 0, 0, 0.5);
+    3px 3px 0px #802, 4px 4px 0px #600, 5px 5px 8px rgba(0, 0, 0, 0.45);
 }
 
 .star {
@@ -52,73 +29,100 @@ body {
   width: 10px;
   height: 10px;
   background-color: rgb(59, 171, 120);
-  border-radius: 50%; /* Makes them circular */
-  opacity: 0.8;
-  /* Initial positioning can be set here, or handled by the animation */
+  border-radius: 50%;
+  opacity: 0.75;
 }
+
 @keyframes orbit-right-to-left {
   0% {
-    transform: translateX(100vw) translateY(0); /* Start far right, at center vertical */
-    opacity: 0; /* Fade in */
+    transform: translateX(105vw) translateY(0);
+    opacity: 0;
   }
   25% {
-    transform: translateX(75vw) translateY(-50px); /* Move left and slightly up */
-    opacity: 1;
+    transform: translateX(75vw) translateY(-45px);
+    opacity: 0.9;
   }
   50% {
-    transform: translateX(50vw) translateY(0); /* Move further left, back to center vertical */
+    transform: translateX(50vw) translateY(0);
+    opacity: 0.85;
   }
   75% {
-    transform: translateX(25vw) translateY(50px); /* Move left and slightly down */
+    transform: translateX(25vw) translateY(45px);
+    opacity: 0.9;
   }
   100% {
-    transform: translateX(-10vw) translateY(0); /* End far left, at center vertical */
-    opacity: 0; /* Fade out */
+    transform: translateX(-10vw) translateY(0);
+    opacity: 0;
   }
 }
+
 .star-1 {
   animation: orbit-right-to-left 15s linear infinite;
-  top: 20%; /* Adjust vertical position */
+  top: 18%;
 }
 
 .star-2 {
   animation: orbit-right-to-left 16s linear infinite;
-  animation-delay: 2s; /* Stagger the animation */
-  top: 30%;
+  animation-delay: 2s;
+  top: 34%;
 }
 
 .star-3 {
   animation: orbit-right-to-left 10s linear infinite;
-  animation-delay: 6s;
-  top: 60%;
+  animation-delay: 5s;
+  top: 58%;
 }
+
 .star-4 {
   animation: orbit-right-to-left 12s linear infinite;
   animation-delay: 7s;
-  top: 60%;
+  top: 72%;
 }
+
 .star-5 {
-  animation: orbit-right-to-left 15s linear infinite;
-  animation-delay: 8s;
-  top: 60%;
+  animation: orbit-right-to-left 14s linear infinite;
+  animation-delay: 3.5s;
+  top: 84%;
 }
-#continue {
-  font-family: "Pixelify Sans";
+
+.pixel-btn {
+  font-family: "Pixelify Sans", sans-serif;
   color: rgb(12, 105, 99);
-  height: 60px;
-  width: 120px;
   background-color: rgb(38, 211, 202);
+  transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pixel-btn:hover {
+  transform: translateY(-2px);
+  background-color: rgb(94, 234, 212);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
 }
 
 .scroll {
-  width: 100%;
-  max-height: 760px; 
   overflow-y: auto;
-  padding-right: 0.75rem; 
   -webkit-overflow-scrolling: touch;
   word-break: break-word;
-
-  
-  scrollbar-color: #7c3aed rgba(11,18,32,0.6);
+  scrollbar-color: #9d6fb3 rgba(11, 18, 32, 0.45);
   scrollbar-width: thin;
+}
+
+.scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scroll::-webkit-scrollbar-track {
+  background: rgba(11, 18, 32, 0.35);
+  border-radius: 9999px;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  background: #9d6fb3;
+  border-radius: 9999px;
+}
+
+@media screen and (max-width: 720px) {
+  #dash {
+    width: 17rem;
+    box-shadow: 0.5rem 0 2rem rgba(0, 0, 0, 0.5);
+  }
 }

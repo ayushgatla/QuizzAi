@@ -14,8 +14,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application code
 COPY QuizzAi/Backend/ .
 
-# Expose port (adjust if your FastAPI runs on different port)
-EXPOSE 8000
+# Expose port
+EXPOSE 8080
 
 # Run the application
 CMD ["python", "run_server.py"]
