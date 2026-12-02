@@ -10,8 +10,8 @@ class Config:
     GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     APP_NAME = os.getenv("APP_NAME", "QuizzAI")
 
-    HOST = os.getenv("HOST", "127.0.0.1")
-    PORT = int(os.getenv("PORT", 8080))
+    HOST = os.getenv("HOST", "0.0.0.0")
+    PORT = int(os.getenv("PORT", os.getenv("WEBSITES_PORT", 8080)))
 
     MAX_PDF_SIZE = int(os.getenv("MAX_PDF_SIZE", 10 * 1024 * 1024))  # 10MB default
     MAX_CONTEXT_CHARS = int(os.getenv("MAX_CONTEXT_CHARS", 24000))
@@ -35,18 +35,15 @@ class Config:
         print("=" * 50)
 
         if not cls.GROQ_API_KEY:
-            print("⚠️  WARNING: GROQ_API_KEY not set in .env file!")
-            print("   Add GROQ_API_KEY=gsk_... to QuizzAi/Backend/.env")
+            print("⚠️  WARNING: GROQ_API_KEY not set!")
+            print("   Set GROQ_API_KEY in QuizzAi/Backend/.env or Azure App Settings")
             print("=" * 50)
 
     @classmethod
     def get_cors_origins(cls):
+        env_origins = os.getenv("CORS_ORIGINS", "").strip()
+        if env_origins:
+            return [o.strip() for o in env_origins.split(",") if o.strip()]
         if cls.is_dev():
             return ["*"]
-        return [
-            "http://localhost:3000",
-            "http://localhost:5500",
-            "http://localhost:5501",
-            "http://127.0.0.1:5500",
-            "http://127.0.0.1:5501",
-        ]
+        return ["*"]

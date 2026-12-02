@@ -3,10 +3,16 @@ import os
 import sqlite3
 from typing import List, Optional
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "quizzai.db")
+DEFAULT_DB_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(__file__)), "quizzai.db"
+)
+DB_PATH = os.getenv("DB_PATH", DEFAULT_DB_PATH)
 
 
 def get_conn() -> sqlite3.Connection:
+    parent = os.path.dirname(os.path.abspath(DB_PATH))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
