@@ -9,3 +9,9 @@ node_modules/
 QuizzAi/Backend/node_modules/
 QuizzAi/Backend/.env
 *.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+.pytest_cache/
+temp_*.pdf

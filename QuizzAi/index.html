@@ -334,9 +334,11 @@
   </main>
 
   <script type="module">
-    import { requireAuthOnAppPage, signOutUser } from "../auth.js";
+    import { requireAuthOnAppPage, signOutUser, getAccessToken } from "../auth.js";
 
-    const API_BASE_URL = "https://quizzai-backend.jollyforest-4f026438.centralindia.azurecontainerapps.io";
+    const API_BASE_URL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? "http://127.0.0.1:8080"
+      : "https://quizzai-backend.jollyforest-4f026438.centralindia.azurecontainerapps.io";
 
     // Configure Marked for ChatGPT-style Markdown
     if (window.marked) {
@@ -554,6 +556,19 @@
       }
     }
 
+    async function authFetch(url, options = {}) {
+      const token = await getAccessToken();
+      const headers = new Headers(options.headers || {});
+      if (token) {
+        headers.set("Authorization", `Bearer ${token}`);
+      }
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        console.warn("Session unauthorized or expired; redirecting to sign-in.");
+      }
+      return res;
+    }
+
     // ==================== SIDEBAR ====================
     function openDash() {
       dash.classList.remove("-translate-x-full", "lg:-translate-x-full");
@@ -645,7 +660,7 @@
     async function syncSessionsFromBackend() {
       loadFromStorage();
       try {
-        const res = await fetch(`${API_BASE_URL}/sessions?user_id=${encodeURIComponent(currentUserId)}`);
+        const res = await authFetch(`${API_BASE_URL}/sessions`);
         if (res.ok) {
           const remoteChats = await res.json();
           const localById = new Map(chats.map((c) => [c.chat_id, c]));
@@ -705,20 +720,20 @@
       weaknessBar.classList.remove("hidden");
       weaknesses.forEach((w) => {
         const pill = document.createElement("span");
-        pill.className =
-          "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200";
-        const countTag = w.wrong_count > 1 ? ` · ${w.wrong_count}x` : "";
-        pill.textContent = `${w.topic}${countTag}`;
+        const isWeak = w.status === "weak" || (typeof w.proficiency_score === "number" && w.proficiency_score < 0.45);
+        pill.className = isWeak
+          ? "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/20 border border-red-400/40 text-red-200"
+          : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200";
+        const pct = typeof w.proficiency_score === "number" ? ` · ${Math.round(w.proficiency_score * 100)}%` : "";
+        const diff = w.recommended_difficulty ? ` (${w.recommended_difficulty})` : "";
+        pill.textContent = `${w.topic}${pct}${diff}`;
         weaknessPills.appendChild(pill);
       });
     }
 
     // ==================== SESSION MANAGEMENT ====================
     async function createNewChat() {
-      const res = await fetch(
-        `${API_BASE_URL}/session?user_id=${encodeURIComponent(currentUserId)}`,
-        { method: "POST" }
-      );
+      const res = await authFetch(`${API_BASE_URL}/session`, { method: "POST" });
       if (!res.ok) {
         throw new Error(await readErrorMessage(res));
       }
@@ -815,7 +830,7 @@
           loadChat();
 
           if (deletedId) {
-            fetch(`${API_BASE_URL}/session/${deletedId}`, { method: "DELETE" }).catch(() => { });
+            authFetch(`${API_BASE_URL}/session/${deletedId}`, { method: "DELETE" }).catch(() => { });
           }
         });
 
@@ -911,6 +926,7 @@
         chatMessages.classList.remove("hidden");
         messages.forEach((msg) =>
           appendMessageToDOM(msg.text, msg.isUser, {
+            sources: msg.sources,
             recommendQuiz: msg.recommend_quiz,
             recommendedType: msg.recommended_type,
           })
@@ -1016,6 +1032,24 @@
 
         contentCol.appendChild(mdDiv);
 
+        // Source PDF page references
+        if (Array.isArray(options.sources) && options.sources.length > 0 && !options.isPending) {
+          const pages = Array.from(
+            new Set(options.sources.map((s) => s.page_number).filter(Boolean))
+          ).sort((a, b) => a - b);
+          if (pages.length > 0) {
+            const srcRow = document.createElement("div");
+            srcRow.className = "flex items-center gap-1.5 flex-wrap text-[11px] text-gray-400";
+            srcRow.innerHTML = `<span class="text-gray-500">Sources:</span> ${pages
+              .map(
+                (p) =>
+                  `<span class="px-2 py-0.5 rounded bg-gray-800/80 border border-gray-700 text-purple-200">Page ${p}</span>`
+              )
+              .join("")}`;
+            contentCol.appendChild(srcRow);
+          }
+        }
+
         // Quiz recommendation CTA pills
         if (options.recommendQuiz && !options.isPending) {
           const ctaRow = document.createElement("div");
@@ -1061,6 +1095,7 @@
 
     function addMessage(text, isUser = true, meta = {}) {
       appendMessageToDOM(text, isUser, {
+        sources: meta.sources,
         recommendQuiz: meta.recommend_quiz,
         recommendedType: meta.recommended_type,
       });
@@ -1069,6 +1104,7 @@
         chats[currentChatIndex].messages.push({
           text,
           isUser,
+          sources: meta.sources || [],
           recommend_quiz: Boolean(meta.recommend_quiz),
           recommended_type: meta.recommended_type || null,
         });
@@ -1080,10 +1116,7 @@
       const chat = chats[currentChatIndex];
       if (!chat) return false;
 
-      const recreated = await fetch(
-        `${API_BASE_URL}/session?user_id=${encodeURIComponent(currentUserId)}`,
-        { method: "POST" }
-      );
+      const recreated = await authFetch(`${API_BASE_URL}/session`, { method: "POST" });
       if (!recreated.ok) return false;
 
       const newData = await recreated.json();
@@ -1098,7 +1131,7 @@
           });
           const fd = new FormData();
           fd.append("file", file);
-          const up = await fetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
+          const up = await authFetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
             method: "POST",
             body: fd,
           });
@@ -1134,7 +1167,7 @@
       const thinkingEl = appendMessageToDOM("Thinking...", false, { isPending: true });
 
       try {
-        let res = await fetch(`${API_BASE_URL}/chat/${currentChatId}`, {
+        let res = await authFetch(`${API_BASE_URL}/chat/${currentChatId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt: text }),
@@ -1142,7 +1175,7 @@
 
         if (res.status === 404) {
           await recoverSessionWithPdf();
-          res = await fetch(`${API_BASE_URL}/chat/${currentChatId}`, {
+          res = await authFetch(`${API_BASE_URL}/chat/${currentChatId}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ prompt: text }),
@@ -1163,6 +1196,7 @@
         }
 
         addMessage(answerText, false, {
+          sources: data.sources,
           recommend_quiz: data.recommend_quiz,
           recommended_type: data.recommended_type,
         });
@@ -1225,21 +1259,18 @@
       });
 
       try {
-        let response = await fetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
+        let response = await authFetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
           method: "POST",
           body: formData,
         });
 
         if (response.status === 404) {
-          const recreated = await fetch(
-            `${API_BASE_URL}/session?user_id=${encodeURIComponent(currentUserId)}`,
-            { method: "POST" }
-          );
+          const recreated = await authFetch(`${API_BASE_URL}/session`, { method: "POST" });
           if (recreated.ok) {
             const newData = await recreated.json();
             chats[currentChatIndex].chat_id = newData.chat_id;
             currentChatId = newData.chat_id;
-            response = await fetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
+            response = await authFetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
               method: "POST",
               body: formData,
             });
@@ -1412,7 +1443,7 @@
       const today = getTodayDateStr();
 
       try {
-        let response = await fetch(
+        let response = await authFetch(
           `${API_BASE_URL}/generate/${currentChatId}?typeof=${encodeURIComponent(type)}&count=${count}&date=${encodeURIComponent(today)}`,
           {
             method: "POST",
@@ -1425,7 +1456,7 @@
           if (!restored) {
             throw new Error("Session expired after server update. Please re-upload your PDF.");
           }
-          response = await fetch(
+          response = await authFetch(
             `${API_BASE_URL}/generate/${currentChatId}?typeof=${encodeURIComponent(type)}&count=${count}&date=${encodeURIComponent(today)}`,
             {
               method: "POST",
@@ -1566,12 +1597,18 @@
         qTitle.textContent = `${questionNumber}. ${mcq.question || "Question"}`;
         headerRow.appendChild(qTitle);
 
-        if (mcq.topic) {
-          const topicPill = document.createElement("span");
-          topicPill.className =
+        if (mcq.topic || (Array.isArray(mcq.source_pages) && mcq.source_pages.length)) {
+          const metaPill = document.createElement("span");
+          metaPill.className =
             "shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-200";
-          topicPill.textContent = mcq.topic;
-          headerRow.appendChild(topicPill);
+          const parts = [];
+          if (mcq.topic) parts.push(mcq.topic);
+          if (mcq.difficulty) parts.push(mcq.difficulty);
+          if (Array.isArray(mcq.source_pages) && mcq.source_pages.length) {
+            parts.push(`p.${mcq.source_pages.join(",")}`);
+          }
+          metaPill.textContent = parts.join(" · ");
+          headerRow.appendChild(metaPill);
         }
 
         block.appendChild(headerRow);
@@ -1650,7 +1687,7 @@
 
             // Persist answer & update adaptive weakness context on backend
             try {
-              const ansRes = await fetch(`${API_BASE_URL}/quizzes/${currentChatId}/answer`, {
+              const ansRes = await authFetch(`${API_BASE_URL}/quizzes/${currentChatId}/answer`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -1686,7 +1723,7 @@
     }
 
     // ==================== SHORT & LONG QUESTIONS ====================
-    function applyWrittenFeedbackUI(answerBox, feedbackBox, status, score, explanation) {
+    function applyWrittenFeedbackUI(answerBox, feedbackBox, status, score, explanation, extras = {}) {
       const scoreBadge = typeof score === "number" ? ` (Score: ${score}/100)` : "";
 
       answerBox.classList.remove(
@@ -1705,25 +1742,36 @@
         "bg-red-500/10"
       );
 
+      let titleHtml = "";
       if (status === "correct" || status === true) {
         answerBox.classList.add("border-emerald-500");
         feedbackBox.classList.add("border-emerald-500/60", "bg-emerald-500/10");
-        feedbackBox.innerHTML = `<p class="font-semibold text-emerald-300">✓ Correct${escapeHtml(
-          scoreBadge
-        )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+        titleHtml = `<p class="font-semibold text-emerald-300">✓ Correct${escapeHtml(scoreBadge)}</p>`;
+      } else if (status === "mostly_correct") {
+        answerBox.classList.add("border-emerald-500");
+        feedbackBox.classList.add("border-emerald-500/60", "bg-emerald-500/10");
+        titleHtml = `<p class="font-semibold text-emerald-300">✓ Mostly Correct${escapeHtml(scoreBadge)}</p>`;
       } else if (status === "partial") {
         answerBox.classList.add("border-amber-500");
         feedbackBox.classList.add("border-amber-500/60", "bg-amber-500/10");
-        feedbackBox.innerHTML = `<p class="font-semibold text-amber-300">◐ Partially Correct${escapeHtml(
-          scoreBadge
-        )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+        titleHtml = `<p class="font-semibold text-amber-300">◐ Partially Correct${escapeHtml(scoreBadge)}</p>`;
       } else {
         answerBox.classList.add("border-red-500");
         feedbackBox.classList.add("border-red-500/60", "bg-red-500/10");
-        feedbackBox.innerHTML = `<p class="font-semibold text-red-300">✗ Needs Improvement${escapeHtml(
-          scoreBadge
-        )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+        titleHtml = `<p class="font-semibold text-red-300">✗ Needs Improvement${escapeHtml(scoreBadge)}</p>`;
       }
+
+      const missing = Array.isArray(extras.missing_concepts) && extras.missing_concepts.length
+        ? `<p class="text-amber-200"><strong>Missing:</strong> ${escapeHtml(extras.missing_concepts.join(", "))}</p>`
+        : "";
+      const incorrect = Array.isArray(extras.incorrect_concepts) && extras.incorrect_concepts.length
+        ? `<p class="text-red-200"><strong>Incorrect:</strong> ${escapeHtml(extras.incorrect_concepts.join(", "))}</p>`
+        : "";
+      const tips = extras.suggested_improvements
+        ? `<p class="text-purple-200"><strong>Tip:</strong> ${escapeHtml(extras.suggested_improvements)}</p>`
+        : "";
+
+      feedbackBox.innerHTML = `${titleHtml}<p class="text-gray-200">${escapeHtml(explanation)}</p>${missing}${incorrect}${tips}`;
     }
 
     function renderWrittenQuestions(type, items, append = false) {
@@ -1766,12 +1814,18 @@
         qTitle.textContent = `${questionNumber}. ${questionText}`;
         headerRow.appendChild(qTitle);
 
-        if (item.topic) {
-          const topicPill = document.createElement("span");
-          topicPill.className =
+        if (item.topic || (Array.isArray(item.source_pages) && item.source_pages.length)) {
+          const metaPill = document.createElement("span");
+          metaPill.className =
             "shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-200";
-          topicPill.textContent = item.topic;
-          headerRow.appendChild(topicPill);
+          const parts = [];
+          if (item.topic) parts.push(item.topic);
+          if (item.difficulty) parts.push(item.difficulty);
+          if (Array.isArray(item.source_pages) && item.source_pages.length) {
+            parts.push(`p.${item.source_pages.join(",")}`);
+          }
+          metaPill.textContent = parts.join(" · ");
+          headerRow.appendChild(metaPill);
         }
 
         block.appendChild(headerRow);
@@ -1830,7 +1884,8 @@
             feedbackBox,
             item.is_correct,
             item.score,
-            item.feedback
+            item.feedback,
+            item
           );
         }
 
@@ -1850,7 +1905,7 @@
           submitBtn.textContent = "Grading...";
 
           try {
-            let response = await fetch(`${API_BASE_URL}/shorts_check/${currentChatId}`, {
+            let response = await authFetch(`${API_BASE_URL}/shorts_check/${currentChatId}`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -1867,7 +1922,7 @@
               if (!restored) {
                 throw new Error("Session expired after server update. Please re-upload your PDF.");
               }
-              response = await fetch(`${API_BASE_URL}/shorts_check/${currentChatId}`, {
+              response = await authFetch(`${API_BASE_URL}/shorts_check/${currentChatId}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -1891,12 +1946,15 @@
             const status = String(data.is_correct || "").toLowerCase();
             const explanation = data.explanation || "No feedback provided.";
 
-            applyWrittenFeedbackUI(answerBox, feedbackBox, status, data.score, explanation);
+            applyWrittenFeedbackUI(answerBox, feedbackBox, status, data.score, explanation, data);
 
             item.user_answer = userAnswer;
             item.is_correct = status;
             item.score = data.score ?? null;
             item.feedback = explanation;
+            item.missing_concepts = data.missing_concepts || [];
+            item.incorrect_concepts = data.incorrect_concepts || [];
+            item.suggested_improvements = data.suggested_improvements || "";
 
             if (Array.isArray(data.weaknesses) && chats[currentChatIndex]) {
               chats[currentChatIndex].weaknesses = data.weaknesses;

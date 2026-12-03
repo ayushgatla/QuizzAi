@@ -4,15 +4,15 @@ from typing import Dict, List, Optional
 from uuid import uuid4
 
 from utils import db
-from utils.llm_chain import llm_manager, STOPWORDS
+from utils.rag import STOPWORDS
 
 
-def _topic_tokens(text: str) -> set[str]:
-    return {
-        t
-        for t in re.findall(r"[a-z0-9]+", (text or "").lower())
-        if len(t) > 2 and t not in STOPWORDS
-    }
+class SessionNotFoundError(LookupError):
+    """Raised when a requested session ID does not exist."""
+
+
+class SessionForbiddenError(PermissionError):
+    """Raised when an authenticated user attempts to access another user's session."""
 
 
 def _extract_fallback_topic(question_text: str) -> str:
@@ -24,204 +24,250 @@ def _extract_fallback_topic(question_text: str) -> str:
     return " ".join(words[:4]) or "General Concept"
 
 
-def _topics_match(a: str, b: str) -> bool:
-    if not a or not b:
-        return False
-    la, lb = a.strip().lower(), b.strip().lower()
-    if la == lb or la in lb or lb in la:
-        return True
-    ta, tb = _topic_tokens(la), _topic_tokens(lb)
-    if not ta or not tb:
-        return False
-    overlap = len(ta & tb)
-    return overlap >= 2 or (overlap >= 1 and min(len(ta), len(tb)) == 1)
-
-
 class SessionManager:
+    """
+    DB-backed session & learning state manager.
+
+    Avoids process-local mutable caches for session/history/chunk state so multiple
+    backend workers read and write consistent state via SQLite transactions.
+    """
+
     def __init__(self):
         db.init_db()
-        self.sessions: Dict[str, dict] = {}
 
-    def _hydrate(self, session_data: dict) -> dict:
-        chat_id = session_data["chat_id"]
-        session_data.setdefault(
-            "quizzes", {"mcqs": [], "short_questions": [], "long_questions": []}
-        )
-        session_data.setdefault("weaknesses", [])
-        self.sessions[chat_id] = session_data
-        llm_manager.create_session_state(chat_id)
-        if session_data.get("chunks"):
-            llm_manager.set_pdf_chunks(chat_id, session_data["chunks"])
-        if session_data.get("messages"):
-            llm_manager.hydrate_history(chat_id, session_data["messages"])
-        return session_data
-
-    def create_session(self, user_id: str = "anonymous") -> tuple[str, dict]:
+    def create_session(self, user_id: str) -> tuple[str, dict]:
         chat_id = str(uuid4())
         now = datetime.now().isoformat()
-        session_data = {
-            "chat_id": chat_id,
-            "session_id": chat_id,
-            "user_id": user_id or "anonymous",
-            "pdf_text": None,
-            "pdf_filename": None,
-            "chunks": [],
-            "processed": False,
-            "messages": [],
-            "quizzes": {"mcqs": [], "short_questions": [], "long_questions": []},
-            "weaknesses": [],
-            "created_at": now,
-            "updated_at": now,
-        }
-        db.save_session(session_data)
-        self._hydrate(session_data)
-        return chat_id, session_data
+        data = db.create_session_row(chat_id=chat_id, user_id=user_id, now=now)
+        return chat_id, data
 
-    def get_session(self, chat_id: str) -> Optional[dict]:
-        if chat_id in self.sessions:
-            return self.sessions[chat_id]
-        row = db.load_session(chat_id)
-        return self._hydrate(row) if row else None
+    def verify_ownership(self, chat_id: str, user_id: str) -> dict:
+        owner = db.get_session_owner(chat_id)
+        if owner is None:
+            raise SessionNotFoundError("Session not found")
+        if owner != user_id:
+            raise SessionForbiddenError("You do not have permission to access this session")
+        session = db.load_session_for_user(chat_id, user_id)
+        if session is None:
+            raise SessionNotFoundError("Session not found")
+        session["session_id"] = session["chat_id"]
+        session["processed"] = bool(session.get("processed"))
+        return session
+
+    def get_session_detail(self, chat_id: str, user_id: str) -> dict:
+        session = self.verify_ownership(chat_id, user_id)
+        proficiency = db.load_proficiency_for_user(chat_id, user_id)
+        return {
+            "chat_id": session["chat_id"],
+            "session_id": session["chat_id"],
+            "pdf_filename": session["pdf_filename"],
+            "page_count": session.get("page_count", 0),
+            "processed": session["processed"],
+            "weaknesses": [p for p in proficiency if p["proficiency_score"] < 0.78],
+            "topic_proficiency": proficiency,
+            "created_at": session["created_at"],
+            "updated_at": session["updated_at"],
+        }
 
     def list_user_sessions(self, user_id: str) -> List[dict]:
-        rows = db.load_user_sessions(user_id or "anonymous")
-        return [self._hydrate(r) for r in rows]
+        rows = db.list_sessions_for_user(user_id)
+        payloads = []
+        for s in rows:
+            cid = s["chat_id"]
+            messages = db.load_messages_for_user(cid, user_id)
+            quizzes = db.load_questions_for_user(cid, user_id)
+            proficiency = db.load_proficiency_for_user(cid, user_id)
+            payloads.append({
+                "chat_id": cid,
+                "session_id": cid,
+                "pdfFilename": s["pdf_filename"],
+                "pageCount": s.get("page_count", 0),
+                "pdfUploaded": bool(s["processed"]),
+                "messages": [
+                    {
+                        "text": m["content"],
+                        "isUser": m["role"] == "user",
+                        "sources": m.get("sources", []),
+                        "recommend_quiz": m.get("recommend_quiz", False),
+                        "recommended_type": m.get("recommended_type"),
+                    }
+                    for m in messages
+                ],
+                "mcqs": quizzes["mcqs"],
+                "short_questions": quizzes["short_questions"],
+                "long_questions": quizzes["long_questions"],
+                "weaknesses": [p for p in proficiency if p["proficiency_score"] < 0.78],
+                "topic_proficiency": proficiency,
+                "created": s["created_at"],
+            })
+        return payloads
 
-    def update_session(self, chat_id: str, updates: dict) -> bool:
-        session = self.get_session(chat_id)
-        if not session:
-            return False
-        session.update(updates)
-        session["updated_at"] = datetime.now().isoformat()
-        db.save_session(session)
-        return True
+    def save_uploaded_pdf(
+        self,
+        chat_id: str,
+        user_id: str,
+        pdf_filename: str,
+        pdf_hash: str,
+        pdf_text: str,
+        page_count: int,
+        chunks: List[dict],
+    ):
+        self.verify_ownership(chat_id, user_id)
+        ok = db.replace_document_chunks(
+            chat_id=chat_id,
+            user_id=user_id,
+            pdf_filename=pdf_filename,
+            pdf_hash=pdf_hash,
+            pdf_text=pdf_text,
+            page_count=page_count,
+            chunks=chunks,
+            now=datetime.now().isoformat(),
+        )
+        if not ok:
+            raise SessionNotFoundError("Session not found")
 
-    def add_message(self, chat_id: str, message: dict) -> bool:
-        session = self.get_session(chat_id)
-        if not session:
-            return False
-        session["messages"].append({**message, "timestamp": datetime.now().isoformat()})
-        session["updated_at"] = datetime.now().isoformat()
-        db.save_session(session)
-        return True
+    def get_chunks(self, chat_id: str, user_id: str) -> List[dict]:
+        self.verify_ownership(chat_id, user_id)
+        return db.load_chunks_for_user(chat_id, user_id)
+
+    def get_messages(self, chat_id: str, user_id: str) -> List[dict]:
+        self.verify_ownership(chat_id, user_id)
+        return db.load_messages_for_user(chat_id, user_id)
+
+    def add_message(
+        self,
+        chat_id: str,
+        user_id: str,
+        role: str,
+        content: str,
+        sources: Optional[List[dict]] = None,
+        recommend_quiz: bool = False,
+        recommended_type: Optional[str] = None,
+    ):
+        self.verify_ownership(chat_id, user_id)
+        db.add_message_for_user(
+            chat_id=chat_id,
+            user_id=user_id,
+            role=role,
+            content=content,
+            sources=sources,
+            recommend_quiz=recommend_quiz,
+            recommended_type=recommended_type,
+            now=datetime.now().isoformat(),
+        )
+
+    def get_questions(self, chat_id: str, user_id: str) -> Dict[str, List[dict]]:
+        self.verify_ownership(chat_id, user_id)
+        return db.load_questions_for_user(chat_id, user_id)
 
     def append_generated_questions(
-        self, chat_id: str, question_type: str, items: List[dict], date_str: Optional[str] = None
+        self,
+        chat_id: str,
+        user_id: str,
+        question_type: str,
+        items: List[dict],
+        date_str: Optional[str] = None,
     ) -> List[dict]:
-        session = self.get_session(chat_id)
-        if not session:
-            return items
-        key_map = {"mcq": "mcqs", "short": "short_questions", "long": "long_questions"}
-        key = key_map[question_type]
-        today = date_str or datetime.now().strftime("%Y-%m-%d")
+        self.verify_ownership(chat_id, user_id)
+        now = datetime.now().isoformat()
+        today = date_str or now[:10]
 
         stamped: List[dict] = []
         for item in items:
             q_copy = dict(item)
             q_copy["id"] = q_copy.get("id") or str(uuid4())
+            q_copy["question_type"] = question_type
             q_copy["date"] = q_copy.get("date") or today
+            q_copy["difficulty"] = q_copy.get("difficulty") or "Medium"
             q_copy["topic"] = (
                 str(q_copy.get("topic") or "").strip()
                 or _extract_fallback_topic(q_copy.get("question", ""))
             )
+            q_copy.setdefault("options", [])
+            q_copy.setdefault("correct", "")
+            q_copy.setdefault("explanation", "")
+            q_copy.setdefault("source_chunk_ids", [])
+            q_copy.setdefault("source_pages", [])
             q_copy.setdefault("user_answer", None)
             q_copy.setdefault("is_correct", None)
             q_copy.setdefault("score", None)
+            q_copy.setdefault("max_score", 100)
             q_copy.setdefault("feedback", None)
+            q_copy.setdefault("missing_concepts", [])
+            q_copy.setdefault("incorrect_concepts", [])
+            q_copy.setdefault("suggested_improvements", None)
             stamped.append(q_copy)
 
-        session.setdefault(
-            "quizzes", {"mcqs": [], "short_questions": [], "long_questions": []}
-        )
-        session["quizzes"].setdefault(key, []).extend(stamped)
-        session["updated_at"] = datetime.now().isoformat()
-        db.save_session(session)
+        db.insert_questions_for_user(chat_id, user_id, stamped, now=now)
         return stamped
+
+    def get_proficiency(self, chat_id: str, user_id: str) -> List[dict]:
+        self.verify_ownership(chat_id, user_id)
+        return db.load_proficiency_for_user(chat_id, user_id)
 
     def record_question_result(
         self,
         chat_id: str,
+        user_id: str,
         question_type: str,
         question_id: Optional[str],
         question_text: str,
         user_answer: str,
         is_correct: str,
         score: Optional[int] = None,
+        max_score: int = 100,
         feedback: Optional[str] = None,
+        missing_concepts: Optional[List[str]] = None,
+        incorrect_concepts: Optional[List[str]] = None,
+        suggested_improvements: Optional[str] = None,
         topic: Optional[str] = None,
     ) -> List[dict]:
-        session = self.get_session(chat_id)
-        if not session:
-            return []
-
-        key_map = {"mcq": "mcqs", "short": "short_questions", "long": "long_questions"}
-        key = key_map.get(question_type, "short_questions")
-        quiz_list = session.setdefault("quizzes", {}).setdefault(key, [])
-
-        matched = None
-        if question_id:
-            matched = next((q for q in quiz_list if q.get("id") == question_id), None)
-        if not matched and question_text:
-            matched = next(
-                (q for q in quiz_list if q.get("question", "").strip() == question_text.strip()),
-                None,
-            )
-
-        if matched is not None:
-            matched["user_answer"] = user_answer
-            matched["is_correct"] = is_correct
-            if score is not None:
-                matched["score"] = score
-            if feedback is not None:
-                matched["feedback"] = feedback
-
+        self.verify_ownership(chat_id, user_id)
+        matched = db.find_question_for_user(
+            chat_id=chat_id,
+            user_id=user_id,
+            question_id=question_id,
+            question_text=question_text,
+            question_type=question_type,
+        )
+        matched_id = matched["id"] if matched else question_id
         resolved_topic = (
             (topic or "").strip()
-            or (matched.get("topic") if matched else "")
+            or (matched["topic"] if matched else "")
             or _extract_fallback_topic(question_text)
         )
 
-        weaknesses = session.setdefault("weaknesses", [])
-        today = datetime.now().strftime("%Y-%m-%d")
-
-        if is_correct == "correct":
-            # Student answered correctly -> clear matching weakness from active context
-            session["weaknesses"] = [
-                w
-                for w in weaknesses
-                if not (
-                    _topics_match(w.get("topic", ""), resolved_topic)
-                    or _topics_match(w.get("topic", ""), question_text)
-                )
-            ]
+        if score is not None and max_score > 0:
+            attempt_ratio = max(0.0, min(1.0, float(score) / float(max_score)))
+        elif is_correct == "correct":
+            attempt_ratio = 1.0
+        elif is_correct == "mostly_correct":
+            attempt_ratio = 0.8
+        elif is_correct == "partial":
+            attempt_ratio = 0.5
         else:
-            existing = next(
-                (w for w in weaknesses if _topics_match(w.get("topic", ""), resolved_topic)),
-                None,
-            )
-            if existing:
-                existing["wrong_count"] = int(existing.get("wrong_count", 1)) + 1
-                existing["last_seen"] = today
-                if len(resolved_topic) > len(existing["topic"]) and len(resolved_topic) <= 45:
-                    existing["topic"] = resolved_topic
-            else:
-                weaknesses.append({
-                    "topic": resolved_topic[:45],
-                    "wrong_count": 1,
-                    "last_seen": today,
-                })
-            weaknesses.sort(key=lambda w: w.get("wrong_count", 1), reverse=True)
-            session["weaknesses"] = weaknesses[:8]
+            attempt_ratio = 0.0
 
-        session["updated_at"] = datetime.now().isoformat()
-        db.save_session(session)
-        return session["weaknesses"]
+        return db.record_attempt_and_proficiency_tx(
+            chat_id=chat_id,
+            user_id=user_id,
+            question_id=matched_id,
+            user_answer=user_answer,
+            is_correct=is_correct,
+            score=score,
+            max_score=max_score,
+            feedback=feedback,
+            missing_concepts=missing_concepts,
+            incorrect_concepts=incorrect_concepts,
+            suggested_improvements=suggested_improvements,
+            topic=resolved_topic,
+            attempt_score_ratio=attempt_ratio,
+            now=datetime.now().isoformat(),
+        )
 
-    def delete_session(self, chat_id: str) -> bool:
-        self.sessions.pop(chat_id, None)
-        llm_manager.clean_session(chat_id)
-        db.delete_session_row(chat_id)
-        return True
+    def delete_session(self, chat_id: str, user_id: str) -> bool:
+        self.verify_ownership(chat_id, user_id)
+        return db.delete_session_for_user(chat_id, user_id)
 
 
 session_manager = SessionManager()

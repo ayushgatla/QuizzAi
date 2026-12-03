@@ -41,6 +41,11 @@ export async function getActiveSession() {
   return data?.session || null;
 }
 
+export async function getAccessToken() {
+  const session = await getActiveSession();
+  return session?.access_token || localStorage.getItem("authToken") || "";
+}
+
 export async function signInWithGoogle() {
   if (!isSupabaseConfigured() || !supabase) {
     throw new Error(
