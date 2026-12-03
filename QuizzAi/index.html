@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="icons/download-removebg-preview.png" type="image/png" />
   <script src="https://cdn.jsdelivr.net/npm/js-confetti@latest/dist/js-confetti.browser.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="style.css" rel="stylesheet" />
   <title>QuizzAi - Learn by Practice</title>
@@ -15,7 +17,7 @@
   <!-- Mobile Backdrop -->
   <div id="backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-40 lg:hidden"></div>
 
-  <!-- Floating Open Sidebar Button (shown on mobile or when sidebar collapsed on desktop) -->
+  <!-- Floating Open Sidebar Button -->
   <button id="sidebarOpenBtn" type="button" title="Open sidebar"
     class="fixed top-4 left-4 z-30 lg:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[#302634] border border-gray-700 hover:bg-[#3f3145] transition-colors shadow-lg">
     <img src="icons/menu.png" alt="Open menu" class="w-5 h-5" />
@@ -33,14 +35,12 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
-          <!-- User Profile Button -->
           <button id="detailsofuser" type="button" title="Account details"
             class="flex items-center justify-center w-8 h-8 rounded-full bg-[#42324b] border border-gray-700 hover:border-[#9d6fb3] overflow-hidden transition-colors">
             <img id="userp" alt="User avatar" class="w-full h-full object-cover hidden" />
             <span id="userInitials" class="text-xs font-bold text-purple-200">Q</span>
           </button>
 
-          <!-- Collapse / Close Sidebar Button -->
           <button id="dashClose" type="button" title="Collapse sidebar"
             class="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -95,7 +95,6 @@
 
   <!-- Main Content -->
   <main id="mainContent" class="lg:ml-64 min-h-screen lg:h-screen flex flex-col transition-all duration-300">
-    <!-- Optional Supabase Setup Notice -->
     <div id="supabaseNoticeBanner"
       class="hidden shrink-0 bg-amber-500/15 border-b border-amber-400/30 text-amber-200 text-xs px-4 py-2 flex items-center justify-between gap-2">
       <span>
@@ -159,8 +158,15 @@
           </button>
         </div>
 
+        <!-- Active Weaknesses / Focus Topics Bar -->
+        <div id="weaknessBar"
+          class="hidden shrink-0 px-4 py-2 bg-amber-500/10 border-b border-amber-500/25 flex items-center gap-2 flex-wrap text-xs">
+          <span class="font-semibold text-amber-300 shrink-0">Focus Topics:</span>
+          <div id="weaknessPills" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+
         <!-- Chat Tab -->
-        <div id="messagesContainer" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 scroll">
+        <div id="messagesContainer" class="flex-1 min-h-0 overflow-y-auto p-4 lg:px-6 space-y-5 scroll">
           <div id="welcomeScreen" class="h-full flex flex-col items-center justify-center text-center py-8">
             <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
               <img src="icons/output-onlinepngtools (1).png" alt="Chat icon" class="w-14 h-14 object-contain" />
@@ -169,19 +175,19 @@
               Welcome to QuizzAi
             </h2>
             <p class="text-sm text-gray-400 max-w-md">
-              Upload a PDF and start generating MCQs, short or long questions, or chat with your document!
+              Upload a PDF and start generating MCQs, short or long questions, or chat with your adaptive study tutor!
             </p>
           </div>
 
-          <div id="chatMessages" class="hidden space-y-3"></div>
+          <div id="chatMessages" class="hidden space-y-6 max-w-3xl mx-auto w-full"></div>
         </div>
 
         <!-- Chat Input Area -->
         <div id="chatsinput" class="shrink-0 p-4 border-t border-gray-800">
           <div
-            class="flex items-end gap-2 p-2.5 rounded-xl bg-[#302636] border border-gray-800 focus-within:border-[#9d6fb3] transition-colors">
+            class="flex items-end gap-2 p-2.5 rounded-2xl bg-[#302636] border border-gray-800 focus-within:border-[#9d6fb3] transition-colors shadow-inner">
             <label title="Attach PDF"
-              class="p-2 rounded-lg bg-[#42324b] hover:bg-[#574263] cursor-pointer transition-colors shrink-0">
+              class="p-2 rounded-xl bg-[#42324b] hover:bg-[#574263] cursor-pointer transition-colors shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
@@ -189,11 +195,11 @@
               <input type="file" accept="application/pdf" class="hidden" id="pdfUpload" />
             </label>
 
-            <textarea id="messageInput" rows="1" placeholder="Ask anything about your PDF..."
+            <textarea id="messageInput" rows="1" placeholder="Message QuizzAi about your PDF..."
               class="flex-1 bg-transparent resize-none focus:outline-none max-h-32 min-h-[38px] py-1.5 px-1 text-sm"></textarea>
 
             <button id="sendButton" type="button" disabled
-              class="p-2 rounded-lg bg-[#9d6fb3] hover:bg-[#8959a0] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer">
+              class="p-2 rounded-xl bg-[#9d6fb3] hover:bg-[#8959a0] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer">
               <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                 <path
                   d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
@@ -203,7 +209,9 @@
         </div>
 
         <!-- MCQ Tab -->
-        <div id="Mcqssection" class="flex-1 min-h-0 flex flex-col p-4 space-y-4 hidden">
+        <div id="Mcqssection" class="flex-1 min-h-0 flex flex-col p-4 space-y-3 hidden">
+          <div id="mcqDatesBar" class="hidden shrink-0 flex items-center gap-2 overflow-x-auto pb-1"></div>
+
           <div id="newest" class="flex-1 min-h-0 overflow-y-auto p-2 flex justify-center items-center scroll">
             <div id="welcomemcq" class="flex flex-col justify-center items-center text-center py-8">
               <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
@@ -219,7 +227,8 @@
             <div id="chatmess" class="hidden w-full space-y-4"></div>
           </div>
 
-          <div id="numberofmcqs" class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
+          <div id="numberofmcqs"
+            class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
             <button type="button" data-generate-type="mcq" data-count="5"
               class="gen-btn py-3 px-2 bg-emerald-500/15 hover:bg-emerald-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-emerald-400/50 text-emerald-200 transition-colors cursor-pointer">
               Generate +5
@@ -240,8 +249,11 @@
         </div>
 
         <!-- Short Questions Tab -->
-        <div id="shortsection" class="flex-1 min-h-0 flex flex-col p-4 space-y-4 hidden">
-          <div id="shortWrapper" class="flex-1 min-h-0 overflow-y-auto rounded-xl bg-gray-900/40 p-3 flex justify-center items-center scroll">
+        <div id="shortsection" class="flex-1 min-h-0 flex flex-col p-4 space-y-3 hidden">
+          <div id="shortDatesBar" class="hidden shrink-0 flex items-center gap-2 overflow-x-auto pb-1"></div>
+
+          <div id="shortWrapper"
+            class="flex-1 min-h-0 overflow-y-auto rounded-xl bg-gray-900/40 p-3 flex justify-center items-center scroll">
             <div id="welcomeshort" class="flex flex-col items-center justify-center text-center py-8">
               <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
                 <img src="icons/output-onlinepngtools (1).png" alt="Short icon" class="w-14 h-14 object-contain" />
@@ -256,7 +268,8 @@
             <div id="chatmessshort" class="hidden w-full space-y-4"></div>
           </div>
 
-          <div id="numberofshort" class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
+          <div id="numberofshort"
+            class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
             <button type="button" data-generate-type="short" data-count="5"
               class="gen-btn py-3 px-2 bg-purple-500/15 hover:bg-purple-500/25 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-purple-400/50 text-purple-200 transition-colors cursor-pointer">
               Generate +5
@@ -277,8 +290,11 @@
         </div>
 
         <!-- Long Questions Tab -->
-        <div id="longsection" class="flex-1 min-h-0 flex flex-col p-4 space-y-4 hidden">
-          <div id="longWrapper" class="flex-1 min-h-0 overflow-y-auto rounded-xl bg-gray-900/40 p-3 flex justify-center items-center scroll">
+        <div id="longsection" class="flex-1 min-h-0 flex flex-col p-4 space-y-3 hidden">
+          <div id="longDatesBar" class="hidden shrink-0 flex items-center gap-2 overflow-x-auto pb-1"></div>
+
+          <div id="longWrapper"
+            class="flex-1 min-h-0 overflow-y-auto rounded-xl bg-gray-900/40 p-3 flex justify-center items-center scroll">
             <div id="welcomelong" class="flex flex-col items-center justify-center text-center py-8">
               <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
                 <img src="icons/output-onlinepngtools (3).png" alt="Long icon" class="w-14 h-14 object-contain" />
@@ -293,7 +309,8 @@
             <div id="chatmesslong" class="hidden w-full space-y-4"></div>
           </div>
 
-          <div id="numberoflong" class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
+          <div id="numberoflong"
+            class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-gray-900/80 border border-gray-800">
             <button type="button" data-generate-type="long" data-count="5"
               class="gen-btn py-3 px-2 bg-rose-500/20 hover:bg-rose-500/30 rounded-xl font-mono text-sm font-bold border-2 border-dashed border-rose-500/60 text-rose-200 transition-colors cursor-pointer">
               Generate +5
@@ -320,6 +337,11 @@
     import { requireAuthOnAppPage, signOutUser } from "../auth.js";
 
     const API_BASE_URL = "https://quizzai-backend.jollyforest-4f026438.centralindia.azurecontainerapps.io";
+
+    // Configure Marked for ChatGPT-style Markdown
+    if (window.marked) {
+      window.marked.setOptions({ gfm: true, breaks: true });
+    }
 
     // ==================== AUTH UI ====================
     const usernameEl = document.getElementById("username");
@@ -395,7 +417,7 @@
     let currentChatIndex = -1;
     let currentChatId = null;
     let currentTab = "chat";
-    let isSidebarCollapsedDesktop = false;
+    const selectedDateByTab = { mcq: "all", short: "all", long: "all" };
 
     function getStorageKey() {
       return `quizzChats_${currentUserId}`;
@@ -428,20 +450,26 @@
     const pdfFileNameLabel = document.getElementById("pdfFileNameLabel");
     const replacePdfBtn = document.getElementById("replacePdfBtn");
 
+    const weaknessBar = document.getElementById("weaknessBar");
+    const weaknessPills = document.getElementById("weaknessPills");
+
     const textarea = document.getElementById("messageInput");
     const sendButton = document.getElementById("sendButton");
     const messagesContainer = document.getElementById("messagesContainer");
     const welcomeScreen = document.getElementById("welcomeScreen");
     const chatMessages = document.getElementById("chatMessages");
 
+    const mcqDatesBar = document.getElementById("mcqDatesBar");
     const newest = document.getElementById("newest");
     const welcomemcq = document.getElementById("welcomemcq");
     const chatmess = document.getElementById("chatmess");
 
+    const shortDatesBar = document.getElementById("shortDatesBar");
     const shortWrapper = document.getElementById("shortWrapper");
     const welcomeshort = document.getElementById("welcomeshort");
     const chatmessshort = document.getElementById("chatmessshort");
 
+    const longDatesBar = document.getElementById("longDatesBar");
     const longWrapper = document.getElementById("longWrapper");
     const welcomelong = document.getElementById("welcomelong");
     const chatmesslong = document.getElementById("chatmesslong");
@@ -451,6 +479,70 @@
       const div = document.createElement("div");
       div.textContent = value ?? "";
       return div.innerHTML;
+    }
+
+    function getTodayDateStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateLabel(dateStr) {
+      if (!dateStr || dateStr === "all") return "All";
+      const today = getTodayDateStr();
+      if (dateStr === today) return "Today";
+      const parts = dateStr.split("-");
+      if (parts.length !== 3) return dateStr;
+      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+
+    function renderMarkdown(rawText) {
+      const text = String(rawText ?? "");
+      if (!window.marked || !window.DOMPurify) {
+        return `<p class="whitespace-pre-wrap">${escapeHtml(text)}</p>`;
+      }
+      const rawHtml = window.marked.parse(text);
+      const cleanHtml = window.DOMPurify.sanitize(rawHtml, {
+        USE_PROFILES: { html: true },
+        ALLOWED_TAGS: [
+          "p", "br", "strong", "em", "code", "pre", "blockquote", "hr",
+          "ul", "ol", "li", "h1", "h2", "h3", "h4", "table", "thead",
+          "tbody", "tr", "th", "td", "a", "span"
+        ],
+        ALLOWED_ATTR: ["href", "target", "rel", "class"],
+      });
+
+      const template = document.createElement("template");
+      template.innerHTML = cleanHtml;
+
+      // Wrap tables for clean horizontal scrolling on narrow viewports
+      template.content.querySelectorAll("table").forEach((tbl) => {
+        const wrap = document.createElement("div");
+        wrap.className = "table-wrap";
+        tbl.parentNode.insertBefore(wrap, tbl);
+        wrap.appendChild(tbl);
+      });
+
+      // Add copy button on fenced code blocks
+      template.content.querySelectorAll("pre").forEach((pre) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Copy";
+        btn.className =
+          "copy-code-btn absolute top-2 right-2 px-2 py-0.5 text-[11px] rounded bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 cursor-pointer";
+        pre.appendChild(btn);
+      });
+
+      // Open external links safely
+      template.content.querySelectorAll("a").forEach((a) => {
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener noreferrer");
+      });
+
+      return template.innerHTML;
     }
 
     async function readErrorMessage(response) {
@@ -469,7 +561,6 @@
       mainContent.classList.add("lg:ml-64");
       backdrop.classList.remove("hidden");
       sidebarOpenBtn.classList.add("lg:hidden");
-      isSidebarCollapsedDesktop = false;
     }
 
     function closeDash() {
@@ -478,21 +569,18 @@
       mainContent.classList.remove("lg:ml-64");
       backdrop.classList.add("hidden");
       sidebarOpenBtn.classList.remove("lg:hidden");
-      isSidebarCollapsedDesktop = true;
     }
 
     sidebarOpenBtn.addEventListener("click", openDash);
     dashClose.addEventListener("click", closeDash);
     backdrop.addEventListener("click", closeDash);
 
-    // ==================== STORAGE ====================
+    // ==================== STORAGE & SYNC ====================
     function saveToStorage() {
       try {
         localStorage.setItem(getStorageKey(), JSON.stringify(chats));
         localStorage.setItem(`${getStorageKey()}_idx`, String(currentChatIndex));
       } catch (err) {
-        // Fallback if base64 pdfData exceeds localStorage quota
-        console.warn("Storage quota reached, saving without embedded PDF bytes:", err);
         const lightweight = chats.map(({ pdfData, ...rest }) => rest);
         try {
           localStorage.setItem(getStorageKey(), JSON.stringify(lightweight));
@@ -524,9 +612,34 @@
         Number.isInteger(parsedIdx) && parsedIdx >= 0 && parsedIdx < chats.length
           ? parsedIdx
           : chats.length > 0
-          ? 0
-          : -1;
+            ? 0
+            : -1;
       currentChatId = currentChatIndex >= 0 ? chats[currentChatIndex]?.chat_id : null;
+    }
+
+    function mergeChatItems(localList = [], remoteList = []) {
+      if (!remoteList || remoteList.length === 0) return localList;
+      if (!localList || localList.length === 0) return remoteList;
+      const byId = new Map();
+      localList.forEach((q) => {
+        if (q.id) byId.set(q.id, q);
+      });
+      remoteList.forEach((rq) => {
+        const existing = rq.id ? byId.get(rq.id) : null;
+        if (existing) {
+          byId.set(rq.id, {
+            ...existing,
+            ...rq,
+            user_answer: rq.user_answer ?? existing.user_answer ?? null,
+            is_correct: rq.is_correct ?? existing.is_correct ?? null,
+            score: rq.score ?? existing.score ?? null,
+            feedback: rq.feedback ?? existing.feedback ?? null,
+          });
+        } else if (rq.id) {
+          byId.set(rq.id, rq);
+        }
+      });
+      return Array.from(byId.values());
     }
 
     async function syncSessionsFromBackend() {
@@ -536,10 +649,33 @@
         if (res.ok) {
           const remoteChats = await res.json();
           const localById = new Map(chats.map((c) => [c.chat_id, c]));
-          chats = remoteChats.map((rc) => ({
-            ...(localById.get(rc.chat_id) || {}),
-            ...rc,
-          }));
+          const merged = [];
+          const seenIds = new Set();
+
+          remoteChats.forEach((rc) => {
+            seenIds.add(rc.chat_id);
+            const lc = localById.get(rc.chat_id) || {};
+            merged.push({
+              ...lc,
+              ...rc,
+              messages: (rc.messages && rc.messages.length >= (lc.messages?.length || 0))
+                ? rc.messages
+                : (lc.messages || []),
+              mcqs: mergeChatItems(lc.mcqs, rc.mcqs),
+              short_questions: mergeChatItems(lc.short_questions, rc.short_questions),
+              long_questions: mergeChatItems(lc.long_questions, rc.long_questions),
+              weaknesses: (rc.weaknesses && rc.weaknesses.length > 0) ? rc.weaknesses : (lc.weaknesses || []),
+            });
+          });
+
+          // Keep any local-only chats (e.g. if container restarted with fresh DB)
+          chats.forEach((lc) => {
+            if (!seenIds.has(lc.chat_id)) {
+              merged.push(lc);
+            }
+          });
+
+          chats = merged;
           if (currentChatIndex >= chats.length) {
             currentChatIndex = chats.length > 0 ? 0 : -1;
           } else if (currentChatIndex < 0 && chats.length > 0) {
@@ -553,6 +689,28 @@
       }
       renderChatButtons();
       loadChat();
+    }
+
+    // ==================== WEAKNESS BAR ====================
+    function renderWeaknessBar() {
+      const activeChat = currentChatIndex >= 0 ? chats[currentChatIndex] : null;
+      const weaknesses = activeChat?.weaknesses || [];
+      weaknessPills.innerHTML = "";
+
+      if (!weaknesses.length) {
+        weaknessBar.classList.add("hidden");
+        return;
+      }
+
+      weaknessBar.classList.remove("hidden");
+      weaknesses.forEach((w) => {
+        const pill = document.createElement("span");
+        pill.className =
+          "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200";
+        const countTag = w.wrong_count > 1 ? ` · ${w.wrong_count}x` : "";
+        pill.textContent = `${w.topic}${countTag}`;
+        weaknessPills.appendChild(pill);
+      });
     }
 
     // ==================== SESSION MANAGEMENT ====================
@@ -574,6 +732,7 @@
         mcqs: [],
         short_questions: [],
         long_questions: [],
+        weaknesses: [],
         pdfUploaded: false,
         pdfFilename: null,
       };
@@ -581,6 +740,9 @@
       chats.push(newChat);
       currentChatIndex = chats.length - 1;
       currentChatId = newChat.chat_id;
+      selectedDateByTab.mcq = "all";
+      selectedDateByTab.short = "all";
+      selectedDateByTab.long = "all";
       saveToStorage();
       renderChatButtons();
       loadChat();
@@ -606,9 +768,8 @@
       chatsarea.innerHTML = "";
       chats.forEach((chat, i) => {
         const chatBtn = document.createElement("div");
-        chatBtn.className = `flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer group transition-colors ${
-          i === currentChatIndex ? "bg-[#9d6fb3] text-white" : "hover:bg-gray-800 text-gray-300"
-        }`;
+        chatBtn.className = `flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer group transition-colors ${i === currentChatIndex ? "bg-[#9d6fb3] text-white" : "hover:bg-gray-800 text-gray-300"
+          }`;
 
         const labelText = chat.pdfFilename || `Chat ${i + 1}`;
         const label = document.createElement("span");
@@ -629,6 +790,9 @@
         chatBtn.addEventListener("click", () => {
           currentChatIndex = i;
           currentChatId = chat.chat_id;
+          selectedDateByTab.mcq = "all";
+          selectedDateByTab.short = "all";
+          selectedDateByTab.long = "all";
           saveToStorage();
           renderChatButtons();
           loadChat();
@@ -651,7 +815,7 @@
           loadChat();
 
           if (deletedId) {
-            fetch(`${API_BASE_URL}/session/${deletedId}`, { method: "DELETE" }).catch(() => {});
+            fetch(`${API_BASE_URL}/session/${deletedId}`, { method: "DELETE" }).catch(() => { });
           }
         });
 
@@ -682,6 +846,24 @@
       }
     }
 
+    function resetQuizViews() {
+      mcqDatesBar.classList.add("hidden");
+      shortDatesBar.classList.add("hidden");
+      longDatesBar.classList.add("hidden");
+
+      newest.classList.add("flex", "justify-center", "items-center");
+      welcomemcq.classList.remove("hidden");
+      chatmess.classList.add("hidden");
+
+      shortWrapper.classList.add("flex", "justify-center", "items-center");
+      welcomeshort.classList.remove("hidden");
+      chatmessshort.classList.add("hidden");
+
+      longWrapper.classList.add("flex", "justify-center", "items-center");
+      welcomelong.classList.remove("hidden");
+      chatmesslong.classList.add("hidden");
+    }
+
     function loadChat() {
       chatMessages.innerHTML = "";
       chatmess.innerHTML = "";
@@ -693,6 +875,7 @@
         chatMessages.classList.add("hidden");
         resetQuizViews();
         resetPdfViewer();
+        renderWeaknessBar();
         return;
       }
 
@@ -726,34 +909,19 @@
       } else {
         welcomeScreen.classList.add("hidden");
         chatMessages.classList.remove("hidden");
-        messages.forEach((msg) => appendMessageToDOM(msg.text, msg.isUser));
+        messages.forEach((msg) =>
+          appendMessageToDOM(msg.text, msg.isUser, {
+            recommendQuiz: msg.recommend_quiz,
+            recommendedType: msg.recommended_type,
+          })
+        );
       }
 
-      // Restore generated questions if present
       resetQuizViews();
-      if (Array.isArray(activeChat.mcqs) && activeChat.mcqs.length > 0) {
-        renderMCQs(activeChat.mcqs, false);
-      }
-      if (Array.isArray(activeChat.short_questions) && activeChat.short_questions.length > 0) {
-        renderWrittenQuestions("short", activeChat.short_questions, false);
-      }
-      if (Array.isArray(activeChat.long_questions) && activeChat.long_questions.length > 0) {
-        renderWrittenQuestions("long", activeChat.long_questions, false);
-      }
-    }
-
-    function resetQuizViews() {
-      newest.classList.add("flex", "justify-center", "items-center");
-      welcomemcq.classList.remove("hidden");
-      chatmess.classList.add("hidden");
-
-      shortWrapper.classList.add("flex", "justify-center", "items-center");
-      welcomeshort.classList.remove("hidden");
-      chatmessshort.classList.add("hidden");
-
-      longWrapper.classList.add("flex", "justify-center", "items-center");
-      welcomelong.classList.remove("hidden");
-      chatmesslong.classList.add("hidden");
+      renderWeaknessBar();
+      renderQuizSection("mcq");
+      renderQuizSection("short");
+      renderQuizSection("long");
     }
 
     // ==================== TABS ====================
@@ -789,41 +957,121 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    // ==================== CHAT MESSAGES ====================
+    // ==================== CHATGPT-STYLE CHAT MESSAGES ====================
     textarea.addEventListener("input", () => {
       textarea.style.height = "auto";
       textarea.style.height = Math.min(textarea.scrollHeight, 128) + "px";
       sendButton.disabled = !textarea.value.trim();
     });
 
-    function appendMessageToDOM(text, isUser = true) {
+    function appendMessageToDOM(text, isUser = true, options = {}) {
       welcomeScreen.classList.add("hidden");
       chatMessages.classList.remove("hidden");
 
-      const msg = document.createElement("div");
-      msg.className = `flex ${isUser ? "justify-end" : "justify-start"}`;
+      const row = document.createElement("div");
 
-      const bubble = document.createElement("div");
-      bubble.className = `${
-        isUser ? "bg-[#9d6fb3] text-white" : "bg-gray-800/90 text-gray-100 border border-gray-700/60"
-      } rounded-2xl px-4 py-3 max-w-[85%]`;
+      if (isUser) {
+        row.className = "flex justify-end";
+        const bubble = document.createElement("div");
+        bubble.className =
+          "bg-[#3d2e47] border border-[#9d6fb3]/40 text-white rounded-2xl rounded-br-sm px-4 py-2.5 max-w-[82%] shadow-sm";
+        const p = document.createElement("p");
+        p.className = "text-sm whitespace-pre-wrap leading-relaxed";
+        p.textContent = text;
+        bubble.appendChild(p);
+        row.appendChild(bubble);
+      } else {
+        row.className = "flex items-start gap-3 w-full";
 
-      const p = document.createElement("p");
-      p.className = "text-sm whitespace-pre-wrap leading-relaxed";
-      p.textContent = text;
+        const avatar = document.createElement("div");
+        avatar.className =
+          "w-7 h-7 rounded-full bg-[#9d6fb3]/25 border border-[#9d6fb3]/50 flex items-center justify-center shrink-0 mt-0.5";
+        avatar.innerHTML = `<img src="icons/download-removebg-preview.png" alt="AI" class="w-4 h-4 object-contain" />`;
 
-      bubble.appendChild(p);
-      msg.appendChild(bubble);
-      chatMessages.appendChild(msg);
+        const contentCol = document.createElement("div");
+        contentCol.className = "flex-1 min-w-0 space-y-2.5";
+
+        const mdDiv = document.createElement("div");
+        mdDiv.className = "markdown-body";
+        if (options.isPending) {
+          mdDiv.innerHTML = `<span class="text-sm text-purple-300 animate-pulse">${escapeHtml(text)}</span>`;
+        } else {
+          mdDiv.innerHTML = renderMarkdown(text);
+        }
+
+        // Wire code block copy buttons
+        mdDiv.querySelectorAll(".copy-code-btn").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const pre = btn.closest("pre");
+            const code = pre?.querySelector("code")?.innerText || "";
+            try {
+              await navigator.clipboard.writeText(code);
+              btn.textContent = "Copied!";
+              setTimeout(() => (btn.textContent = "Copy"), 1500);
+            } catch {
+              btn.textContent = "Failed";
+            }
+          });
+        });
+
+        contentCol.appendChild(mdDiv);
+
+        // Quiz recommendation CTA pills
+        if (options.recommendQuiz && !options.isPending) {
+          const ctaRow = document.createElement("div");
+          ctaRow.className = "flex items-center gap-2 flex-wrap pt-1";
+
+          const mcqChip = document.createElement("button");
+          mcqChip.type = "button";
+          mcqChip.className =
+            "text-xs px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-medium transition-colors cursor-pointer";
+          mcqChip.textContent = "Practice 5 MCQs →";
+          mcqChip.addEventListener("click", () => {
+            switchTab("mcq");
+            if (chats[currentChatIndex]?.pdfUploaded) {
+              generateQuestions("mcq", 5);
+            }
+          });
+
+          const shortChip = document.createElement("button");
+          shortChip.type = "button";
+          shortChip.className =
+            "text-xs px-3 py-1.5 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 font-medium transition-colors cursor-pointer";
+          shortChip.textContent = "Try 5 Short Questions →";
+          shortChip.addEventListener("click", () => {
+            switchTab("short");
+            if (chats[currentChatIndex]?.pdfUploaded) {
+              generateQuestions("short", 5);
+            }
+          });
+
+          ctaRow.appendChild(mcqChip);
+          ctaRow.appendChild(shortChip);
+          contentCol.appendChild(ctaRow);
+        }
+
+        row.appendChild(avatar);
+        row.appendChild(contentCol);
+      }
+
+      chatMessages.appendChild(row);
       messagesContainer.scrollTop = messagesContainer.scrollHeight;
-      return msg;
+      return row;
     }
 
-    function addMessage(text, isUser = true) {
-      appendMessageToDOM(text, isUser);
+    function addMessage(text, isUser = true, meta = {}) {
+      appendMessageToDOM(text, isUser, {
+        recommendQuiz: meta.recommend_quiz,
+        recommendedType: meta.recommended_type,
+      });
       if (currentChatIndex >= 0 && chats[currentChatIndex]) {
         chats[currentChatIndex].messages = chats[currentChatIndex].messages || [];
-        chats[currentChatIndex].messages.push({ text, isUser });
+        chats[currentChatIndex].messages.push({
+          text,
+          isUser,
+          recommend_quiz: Boolean(meta.recommend_quiz),
+          recommended_type: meta.recommended_type || null,
+        });
         saveToStorage();
       }
     }
@@ -883,7 +1131,7 @@
       textarea.style.height = "auto";
       sendButton.disabled = true;
 
-      const thinkingEl = appendMessageToDOM("Thinking...", false);
+      const thinkingEl = appendMessageToDOM("Thinking...", false, { isPending: true });
 
       try {
         let res = await fetch(`${API_BASE_URL}/chat/${currentChatId}`, {
@@ -892,7 +1140,6 @@
           body: JSON.stringify({ prompt: text }),
         });
 
-        // Recover smoothly if backend session is missing
         if (res.status === 404) {
           await recoverSessionWithPdf();
           res = await fetch(`${API_BASE_URL}/chat/${currentChatId}`, {
@@ -909,11 +1156,20 @@
         const data = await res.json();
         const answerText = data.answer ?? data.response ?? JSON.stringify(data);
         thinkingEl.remove();
-        addMessage(answerText, false);
+
+        if (Array.isArray(data.weaknesses) && chats[currentChatIndex]) {
+          chats[currentChatIndex].weaknesses = data.weaknesses;
+          renderWeaknessBar();
+        }
+
+        addMessage(answerText, false, {
+          recommend_quiz: data.recommend_quiz,
+          recommended_type: data.recommended_type,
+        });
       } catch (error) {
         console.error("Error sending message:", error);
         thinkingEl.remove();
-        addMessage(`Error: ${error.message}. Make sure the FastAPI backend is running on ${API_BASE_URL}.`, false);
+        addMessage(`Error: ${error.message}`, false);
       }
     }
 
@@ -964,7 +1220,9 @@
       const formData = new FormData();
       formData.append("file", file);
 
-      const statusEl = appendMessageToDOM(`Uploading "${file.name}" and extracting text...`, false);
+      const statusEl = appendMessageToDOM(`Uploading "${file.name}" and extracting text...`, false, {
+        isPending: true,
+      });
 
       try {
         let response = await fetch(`${API_BASE_URL}/api/pdf/upload/${currentChatId}`, {
@@ -1003,7 +1261,7 @@
         }
 
         addMessage(
-          `Uploaded "${data.filename || file.name}" (${data.characters_extracted || 0} characters extracted). You can now chat or generate questions!`,
+          `Uploaded **${data.filename || file.name}** (${data.characters_extracted || 0} characters, ${data.chunks_created || 1} indexed chunks). Ask anything or generate a quiz!`,
           false
         );
       } catch (error) {
@@ -1032,6 +1290,76 @@
       pdfZone.classList.remove("border-[#9d6fb3]", "bg-purple-500/10");
       handlePDF(e.dataTransfer.files[0]);
     });
+
+    // ==================== DATE-WISE FILTERING ====================
+    function renderDateTabs(type, items) {
+      const barMap = { mcq: mcqDatesBar, short: shortDatesBar, long: longDatesBar };
+      const bar = barMap[type];
+      if (!bar) return;
+
+      bar.innerHTML = "";
+      if (!items || items.length === 0) {
+        bar.classList.add("hidden");
+        return;
+      }
+
+      const counts = new Map();
+      items.forEach((item) => {
+        const d = item.date || getTodayDateStr();
+        counts.set(d, (counts.get(d) || 0) + 1);
+      });
+
+      const dates = Array.from(counts.keys()).sort((a, b) => b.localeCompare(a));
+      if (
+        selectedDateByTab[type] !== "all" &&
+        !counts.has(selectedDateByTab[type])
+      ) {
+        selectedDateByTab[type] = "all";
+      }
+
+      bar.classList.remove("hidden");
+
+      const makePill = (key, label) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const active = selectedDateByTab[type] === key;
+        btn.className = `shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${active
+            ? "bg-[#9d6fb3] border-[#9d6fb3] text-white"
+            : "bg-gray-900/70 border-gray-700 text-gray-300 hover:border-[#9d6fb3]"
+          }`;
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          selectedDateByTab[type] = key;
+          renderQuizSection(type);
+        });
+        return btn;
+      };
+
+      bar.appendChild(makePill("all", `All (${items.length})`));
+      dates.forEach((d) => {
+        bar.appendChild(makePill(d, `${formatDateLabel(d)} (${counts.get(d)})`));
+      });
+    }
+
+    function renderQuizSection(type) {
+      const activeChat = currentChatIndex >= 0 ? chats[currentChatIndex] : null;
+      const keyMap = { mcq: "mcqs", short: "short_questions", long: "long_questions" };
+      const allItems = activeChat?.[keyMap[type]] || [];
+
+      renderDateTabs(type, allItems);
+
+      const selectedDate = selectedDateByTab[type];
+      const filtered =
+        selectedDate === "all"
+          ? allItems
+          : allItems.filter((item) => (item.date || getTodayDateStr()) === selectedDate);
+
+      if (type === "mcq") {
+        renderMCQs(filtered, false);
+      } else {
+        renderWrittenQuestions(type, filtered, false);
+      }
+    }
 
     // ==================== QUESTION GENERATION ====================
     function setGenerateButtonsDisabled(disabled) {
@@ -1081,9 +1409,11 @@
       config.container.appendChild(loader);
       setGenerateButtonsDisabled(true);
 
+      const today = getTodayDateStr();
+
       try {
         let response = await fetch(
-          `${API_BASE_URL}/generate/${currentChatId}?typeof=${encodeURIComponent(type)}&count=${count}`,
+          `${API_BASE_URL}/generate/${currentChatId}?typeof=${encodeURIComponent(type)}&count=${count}&date=${encodeURIComponent(today)}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1096,7 +1426,7 @@
             throw new Error("Session expired after server update. Please re-upload your PDF.");
           }
           response = await fetch(
-            `${API_BASE_URL}/generate/${currentChatId}?typeof=${encodeURIComponent(type)}&count=${count}`,
+            `${API_BASE_URL}/generate/${currentChatId}?typeof=${encodeURIComponent(type)}&count=${count}&date=${encodeURIComponent(today)}`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -1111,25 +1441,32 @@
         const data = await response.json();
         loader.remove();
 
-        const items = Array.isArray(data[config.storageKey])
-          ? data[config.storageKey]
-          : Array.isArray(data)
-          ? data
-          : [];
+        const items = (
+          Array.isArray(data[config.storageKey])
+            ? data[config.storageKey]
+            : Array.isArray(data)
+              ? data
+              : []
+        ).map((q) => ({
+          ...q,
+          id: q.id || crypto.randomUUID(),
+          date: q.date || today,
+        }));
 
         if (chats[currentChatIndex]) {
           chats[currentChatIndex][config.storageKey] = [
             ...(chats[currentChatIndex][config.storageKey] || []),
             ...items,
           ];
+          if (Array.isArray(data.weaknesses)) {
+            chats[currentChatIndex].weaknesses = data.weaknesses;
+            renderWeaknessBar();
+          }
           saveToStorage();
         }
 
-        if (type === "mcq") {
-          renderMCQs(items, true);
-        } else {
-          renderWrittenQuestions(type, items, true);
-        }
+        selectedDateByTab[type] = today;
+        renderQuizSection(type);
       } catch (error) {
         console.error(`${type} generation error:`, error);
         loader.remove();
@@ -1151,7 +1488,7 @@
       });
     });
 
-    // ==================== MCQ RENDERING & CHECKING ====================
+    // ==================== MCQ RENDERING & PERSISTENCE ====================
     function normalizeCorrectLetter(correctValue, opts) {
       if (!correctValue) return "";
       const trimmed = String(correctValue).trim();
@@ -1164,7 +1501,31 @@
       return idx >= 0 ? String.fromCharCode(65 + idx) : upper;
     }
 
-    function renderMCQs(data, append = true) {
+    function applyMcqSelectionUI(optionEntries, selectedLetter, correctLetter, explanationBox, hasExplanation) {
+      optionEntries.forEach((item) => {
+        item.optBtn.disabled = true;
+        item.optBtn.classList.remove("cursor-pointer");
+        item.optBox.classList.remove("border-gray-700", "hover:border-[#9d6fb3]");
+
+        if (item.optionLetter === correctLetter) {
+          item.optBox.classList.add("border-emerald-500", "bg-emerald-500/10");
+          item.badgeSpan.textContent = "✓ Correct";
+          item.badgeSpan.className = "text-xs font-semibold text-emerald-400 shrink-0";
+        } else if (item.optionLetter === selectedLetter) {
+          item.optBox.classList.add("border-red-500", "bg-red-500/10");
+          item.badgeSpan.textContent = "✗ Wrong";
+          item.badgeSpan.className = "text-xs font-semibold text-red-400 shrink-0";
+        } else {
+          item.optBox.classList.add("border-gray-800", "opacity-70");
+        }
+      });
+
+      if (hasExplanation) {
+        explanationBox.classList.remove("hidden");
+      }
+    }
+
+    function renderMCQs(data, append = false) {
       const mcqsArray = Array.isArray(data) ? data : data?.mcqs || [];
       if (!append) chatmess.innerHTML = "";
 
@@ -1173,10 +1534,9 @@
         welcomemcq.classList.add("hidden");
         chatmess.classList.remove("hidden");
       } else if (chatmess.children.length === 0) {
-        const placeholder = document.createElement("div");
-        placeholder.className = "text-center p-6 text-amber-300 text-sm";
-        placeholder.textContent = "No MCQs were returned. Please try generating again.";
-        chatmess.appendChild(placeholder);
+        newest.classList.add("flex", "justify-center", "items-center");
+        welcomemcq.classList.remove("hidden");
+        chatmess.classList.add("hidden");
         return;
       }
 
@@ -1187,20 +1547,34 @@
         const opts = Array.isArray(mcq.options)
           ? mcq.options
           : mcq.options
-          ? Object.values(mcq.options)
-          : [];
+            ? Object.values(mcq.options)
+            : [];
         const correctLetter = normalizeCorrectLetter(mcq.correct, opts);
 
         const card = document.createElement("div");
-        card.className = "p-4 rounded-xl bg-gray-800/60 border border-gray-700/60 text-sm text-gray-200 w-full";
+        card.className =
+          "p-4 rounded-xl bg-gray-800/60 border border-gray-700/60 text-sm text-gray-200 w-full";
 
         const block = document.createElement("div");
         block.className = "questionblock space-y-3";
 
+        const headerRow = document.createElement("div");
+        headerRow.className = "flex items-start justify-between gap-2";
+
         const qTitle = document.createElement("p");
         qTitle.className = "font-semibold text-white leading-relaxed";
         qTitle.textContent = `${questionNumber}. ${mcq.question || "Question"}`;
-        block.appendChild(qTitle);
+        headerRow.appendChild(qTitle);
+
+        if (mcq.topic) {
+          const topicPill = document.createElement("span");
+          topicPill.className =
+            "shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-200";
+          topicPill.textContent = mcq.topic;
+          headerRow.appendChild(topicPill);
+        }
+
+        block.appendChild(headerRow);
 
         const optionsList = document.createElement("div");
         optionsList.className = "space-y-2.5";
@@ -1242,34 +1616,62 @@
           )}`;
         }
 
+        // Restore previously saved answer on reload
+        if (mcq.user_answer) {
+          applyMcqSelectionUI(
+            optionEntries,
+            mcq.user_answer,
+            correctLetter,
+            explanationBox,
+            Boolean(mcq.explanation)
+          );
+        }
+
         optionEntries.forEach(({ optionLetter }) => {
           const entry = optionEntries.find((e) => e.optionLetter === optionLetter);
-          entry.optBtn.addEventListener("click", () => {
-            optionEntries.forEach((item) => {
-              item.optBtn.disabled = true;
-              item.optBtn.classList.remove("cursor-pointer");
-              item.optBox.classList.remove("border-gray-700", "hover:border-[#9d6fb3]");
+          entry.optBtn.addEventListener("click", async () => {
+            const isCorrect = optionLetter === correctLetter;
+            applyMcqSelectionUI(
+              optionEntries,
+              optionLetter,
+              correctLetter,
+              explanationBox,
+              Boolean(mcq.explanation)
+            );
 
-              if (item.optionLetter === correctLetter) {
-                item.optBox.classList.add("border-emerald-500", "bg-emerald-500/10");
-                item.badgeSpan.textContent = "✓ Correct";
-                item.badgeSpan.className = "text-xs font-semibold text-emerald-400 shrink-0";
-              } else if (item.optionLetter === optionLetter) {
-                item.optBox.classList.add("border-red-500", "bg-red-500/10");
-                item.badgeSpan.textContent = "✗ Wrong";
-                item.badgeSpan.className = "text-xs font-semibold text-red-400 shrink-0";
-              } else {
-                item.optBox.classList.add("border-gray-800", "opacity-70");
-              }
-            });
+            mcq.user_answer = optionLetter;
+            mcq.is_correct = isCorrect ? "correct" : "not_correct";
+            saveToStorage();
 
-            if (mcq.explanation) {
-              explanationBox.classList.remove("hidden");
-            }
-
-            if (optionLetter === correctLetter) {
+            if (isCorrect) {
               const jsConfetti = new JSConfetti();
               jsConfetti.addConfetti();
+            }
+
+            // Persist answer & update adaptive weakness context on backend
+            try {
+              const ansRes = await fetch(`${API_BASE_URL}/quizzes/${currentChatId}/answer`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  question_id: mcq.id || null,
+                  question: mcq.question || "",
+                  question_type: "mcq",
+                  selected: optionLetter,
+                  is_correct: isCorrect,
+                  topic: mcq.topic || null,
+                }),
+              });
+              if (ansRes.ok) {
+                const ansData = await ansRes.json();
+                if (Array.isArray(ansData.weaknesses) && chats[currentChatIndex]) {
+                  chats[currentChatIndex].weaknesses = ansData.weaknesses;
+                  saveToStorage();
+                  renderWeaknessBar();
+                }
+              }
+            } catch (err) {
+              console.warn("Could not sync MCQ answer to backend:", err);
             }
           });
         });
@@ -1284,7 +1686,47 @@
     }
 
     // ==================== SHORT & LONG QUESTIONS ====================
-    function renderWrittenQuestions(type, items, append = true) {
+    function applyWrittenFeedbackUI(answerBox, feedbackBox, status, score, explanation) {
+      const scoreBadge = typeof score === "number" ? ` (Score: ${score}/100)` : "";
+
+      answerBox.classList.remove(
+        "border-gray-700",
+        "border-emerald-500",
+        "border-amber-500",
+        "border-red-500"
+      );
+      feedbackBox.classList.remove(
+        "hidden",
+        "border-emerald-500/60",
+        "bg-emerald-500/10",
+        "border-amber-500/60",
+        "bg-amber-500/10",
+        "border-red-500/60",
+        "bg-red-500/10"
+      );
+
+      if (status === "correct" || status === true) {
+        answerBox.classList.add("border-emerald-500");
+        feedbackBox.classList.add("border-emerald-500/60", "bg-emerald-500/10");
+        feedbackBox.innerHTML = `<p class="font-semibold text-emerald-300">✓ Correct${escapeHtml(
+          scoreBadge
+        )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+      } else if (status === "partial") {
+        answerBox.classList.add("border-amber-500");
+        feedbackBox.classList.add("border-amber-500/60", "bg-amber-500/10");
+        feedbackBox.innerHTML = `<p class="font-semibold text-amber-300">◐ Partially Correct${escapeHtml(
+          scoreBadge
+        )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+      } else {
+        answerBox.classList.add("border-red-500");
+        feedbackBox.classList.add("border-red-500/60", "bg-red-500/10");
+        feedbackBox.innerHTML = `<p class="font-semibold text-red-300">✗ Needs Improvement${escapeHtml(
+          scoreBadge
+        )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
+      }
+    }
+
+    function renderWrittenQuestions(type, items, append = false) {
       const isLong = type === "long";
       const wrapper = isLong ? longWrapper : shortWrapper;
       const welcome = isLong ? welcomelong : welcomeshort;
@@ -1297,10 +1739,9 @@
         welcome.classList.add("hidden");
         container.classList.remove("hidden");
       } else if (container.children.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "text-center p-6 text-amber-300 text-sm";
-        empty.textContent = `No ${isLong ? "long" : "short"} questions were returned. Please try again.`;
-        container.appendChild(empty);
+        wrapper.classList.add("flex", "justify-center", "items-center");
+        welcome.classList.remove("hidden");
+        container.classList.add("hidden");
         return;
       }
 
@@ -1317,13 +1758,27 @@
         const block = document.createElement("div");
         block.className = "questionblock space-y-3";
 
+        const headerRow = document.createElement("div");
+        headerRow.className = "flex items-start justify-between gap-2";
+
         const qTitle = document.createElement("p");
         qTitle.className = "font-semibold text-white leading-relaxed";
         qTitle.textContent = `${questionNumber}. ${questionText}`;
-        block.appendChild(qTitle);
+        headerRow.appendChild(qTitle);
+
+        if (item.topic) {
+          const topicPill = document.createElement("span");
+          topicPill.className =
+            "shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-200";
+          topicPill.textContent = item.topic;
+          headerRow.appendChild(topicPill);
+        }
+
+        block.appendChild(headerRow);
 
         const answerBox = document.createElement("div");
-        answerBox.className = "border-2 border-gray-700 rounded-xl p-3 bg-gray-900/60 space-y-3 transition-colors";
+        answerBox.className =
+          "border-2 border-gray-700 rounded-xl p-3 bg-gray-900/60 space-y-3 transition-colors";
 
         const answerInput = document.createElement("textarea");
         answerInput.rows = isLong ? 6 : 3;
@@ -1332,13 +1787,16 @@
           : "Enter your concise answer...";
         answerInput.className =
           "w-full bg-[#1a1520] border border-gray-700 focus:border-[#9d6fb3] focus:outline-none rounded-lg p-3 text-sm text-white resize-y";
+        if (item.user_answer) {
+          answerInput.value = item.user_answer;
+        }
 
         const actionsRow = document.createElement("div");
         actionsRow.className = "flex items-center justify-between gap-2 flex-wrap";
 
         const submitBtn = document.createElement("button");
         submitBtn.type = "button";
-        submitBtn.textContent = "Submit Answer";
+        submitBtn.textContent = item.user_answer ? "Resubmit Answer" : "Submit Answer";
         submitBtn.className =
           "px-4 py-2 bg-[#9d6fb3] hover:bg-[#8959a0] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer";
 
@@ -1360,11 +1818,20 @@
         if (item.correct) {
           modelAnswerBox.innerHTML = `<p><strong class="text-purple-300">Model Answer:</strong> ${escapeHtml(
             item.correct
-          )}</p>${
-            item.explanation
+          )}</p>${item.explanation
               ? `<p class="text-gray-400"><strong>Rubric:</strong> ${escapeHtml(item.explanation)}</p>`
               : ""
-          }`;
+            }`;
+        }
+
+        if (item.is_correct && item.feedback) {
+          applyWrittenFeedbackUI(
+            answerBox,
+            feedbackBox,
+            item.is_correct,
+            item.score,
+            item.feedback
+          );
         }
 
         revealBtn.addEventListener("click", () => {
@@ -1390,6 +1857,8 @@
                 question: questionText,
                 answer: userAnswer,
                 question_type: type,
+                question_id: item.id || null,
+                topic: item.topic || null,
               }),
             });
 
@@ -1405,6 +1874,8 @@
                   question: questionText,
                   answer: userAnswer,
                   question_type: type,
+                  question_id: item.id || null,
+                  topic: item.topic || null,
                 }),
               });
             }
@@ -1419,45 +1890,23 @@
 
             const status = String(data.is_correct || "").toLowerCase();
             const explanation = data.explanation || "No feedback provided.";
-            const scoreBadge =
-              typeof data.score === "number" ? ` (Score: ${data.score}/100)` : "";
 
-            answerBox.classList.remove(
-              "border-gray-700",
-              "border-emerald-500",
-              "border-amber-500",
-              "border-red-500"
-            );
-            feedbackBox.classList.remove(
-              "hidden",
-              "border-emerald-500/60",
-              "bg-emerald-500/10",
-              "border-amber-500/60",
-              "bg-amber-500/10",
-              "border-red-500/60",
-              "bg-red-500/10"
-            );
+            applyWrittenFeedbackUI(answerBox, feedbackBox, status, data.score, explanation);
+
+            item.user_answer = userAnswer;
+            item.is_correct = status;
+            item.score = data.score ?? null;
+            item.feedback = explanation;
+
+            if (Array.isArray(data.weaknesses) && chats[currentChatIndex]) {
+              chats[currentChatIndex].weaknesses = data.weaknesses;
+              renderWeaknessBar();
+            }
+            saveToStorage();
 
             if (status === "correct" || data.is_correct === true) {
-              answerBox.classList.add("border-emerald-500");
-              feedbackBox.classList.add("border-emerald-500/60", "bg-emerald-500/10");
-              feedbackBox.innerHTML = `<p class="font-semibold text-emerald-300">✓ Correct${escapeHtml(
-                scoreBadge
-              )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
               const jsConfetti = new JSConfetti();
               jsConfetti.addConfetti();
-            } else if (status === "partial") {
-              answerBox.classList.add("border-amber-500");
-              feedbackBox.classList.add("border-amber-500/60", "bg-amber-500/10");
-              feedbackBox.innerHTML = `<p class="font-semibold text-amber-300">◐ Partially Correct${escapeHtml(
-                scoreBadge
-              )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
-            } else {
-              answerBox.classList.add("border-red-500");
-              feedbackBox.classList.add("border-red-500/60", "bg-red-500/10");
-              feedbackBox.innerHTML = `<p class="font-semibold text-red-300">✗ Needs Improvement${escapeHtml(
-                scoreBadge
-              )}</p><p class="text-gray-200">${escapeHtml(explanation)}</p>`;
             }
           } catch (error) {
             feedbackBox.className =
@@ -1465,7 +1914,7 @@
             feedbackBox.textContent = `Error grading answer: ${error.message}`;
           } finally {
             submitBtn.disabled = false;
-            submitBtn.textContent = "Submit Answer";
+            submitBtn.textContent = "Resubmit Answer";
           }
         });
 

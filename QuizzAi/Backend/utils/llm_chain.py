@@ -19,7 +19,7 @@ STOPWORDS = {
 
 
 class LangChainGroqManager:
-    """Manages LangChain + Groq chains, PDF chunk retrieval, and chat history."""
+    """Manages LangChain + Groq chains, PDF chunk retrieval, weakness steering, and chat history."""
 
     def __init__(self):
         self.histories: Dict[str, List[BaseMessage]] = {}
@@ -60,6 +60,17 @@ class LangChainGroqManager:
             if len(t) > 1 and t not in STOPWORDS
         ]
 
+    @staticmethod
+    def format_weakness_hint(weaknesses: Optional[List[dict]]) -> str:
+        if not weaknesses:
+            return ""
+        items = [
+            f"{w['topic']} (missed {w.get('wrong_count', 1)}x)"
+            for w in weaknesses[:6]
+            if w.get("topic")
+        ]
+        return ", ".join(items)
+
     def set_pdf_chunks(self, session_id: str, chunks: List[str]):
         self.chunks_storage[session_id] = chunks
         self.gen_offset[session_id] = 0
@@ -81,18 +92,11 @@ class LangChainGroqManager:
     def get_session_history(self, session_id: str) -> List[BaseMessage]:
         return self.histories.setdefault(session_id, [])
 
-    def retrieve_relevant_context(self, session_id: str, query: str, top_k: int = 4) -> str:
-        chunks = self.chunks_storage.get(session_id, [])
-        if not chunks:
-            return ""
-        if len(chunks) <= top_k:
-            return "\n\n---\n\n".join(chunks)
-
-        # Lightweight BM25 scoring across stored chunks
+    def _score_chunks(self, chunks: List[str], query: str) -> List[tuple[float, int]]:
         tokenized_docs = [self._tokenize(c) for c in chunks]
         query_tokens = self._tokenize(query)
         if not query_tokens:
-            return "\n\n---\n\n".join(chunks[:top_k])
+            return [(0.0, i) for i in range(len(chunks))]
 
         n_docs = len(chunks)
         avg_dl = sum(len(d) for d in tokenized_docs) / max(n_docs, 1)
@@ -115,27 +119,55 @@ class LangChainGroqManager:
                 den = tf[q] + k1 * (1.0 - b + b * (dl / avg_dl))
                 score += idf * (num / den)
             scored.append((score, idx))
-
         scored.sort(key=lambda x: x[0], reverse=True)
+        return scored
+
+    def retrieve_relevant_context(self, session_id: str, query: str, top_k: int = 4) -> str:
+        chunks = self.chunks_storage.get(session_id, [])
+        if not chunks:
+            return ""
+        if len(chunks) <= top_k:
+            return "\n\n---\n\n".join(chunks)
+
+        scored = self._score_chunks(chunks, query)
         top_indices = sorted(idx for _, idx in scored[:top_k])
         return "\n\n---\n\n".join(f"[Excerpt {i + 1}]\n{chunks[i]}" for i in top_indices)
 
-    def get_generation_context(self, session_id: str, max_chunks: int = 5) -> str:
+    def get_generation_context(
+        self,
+        session_id: str,
+        max_chunks: int = 5,
+        weaknesses: Optional[List[dict]] = None,
+    ) -> str:
         chunks = self.chunks_storage.get(session_id, [])
         if not chunks:
             return ""
         if len(chunks) <= max_chunks:
             return "\n\n---\n\n".join(chunks)
 
-        # Rotate start offset so repeated "Generate +5" clicks cover new sections
+        picked_indices: List[int] = []
+
+        # Prioritize up to 3 chunks covering student's active weak topics
+        if weaknesses:
+            weak_query = " ".join(w.get("topic", "") for w in weaknesses[:4])
+            scored = self._score_chunks(chunks, weak_query)
+            for score, idx in scored[:3]:
+                if score > 0 and idx not in picked_indices:
+                    picked_indices.append(idx)
+
+        # Fill remaining slots by rotating across the document for variety
         offset = self.gen_offset.get(session_id, 0) % len(chunks)
         stride = max(len(chunks) // max_chunks, 1)
-        picked = []
-        for i in range(max_chunks):
+        for i in range(len(chunks)):
+            if len(picked_indices) >= max_chunks:
+                break
             idx = (offset + i * stride) % len(chunks)
-            picked.append(f"[Section {idx + 1}]\n{chunks[idx]}")
+            if idx not in picked_indices:
+                picked_indices.append(idx)
+
         self.gen_offset[session_id] = offset + 1
-        return "\n\n---\n\n".join(picked)
+        picked_indices.sort()
+        return "\n\n---\n\n".join(f"[Section {idx + 1}]\n{chunks[idx]}" for idx in picked_indices)
 
     @staticmethod
     def _parse_json_response(raw: str) -> dict:
@@ -151,8 +183,14 @@ class LangChainGroqManager:
                 return json.loads(match.group(1))
             raise ValueError(f"Could not parse LLM response as JSON: {cleaned[:300]}")
 
-    def generate_questions(self, session_id: str, question_type: str, count: int) -> dict:
-        context = self.get_generation_context(session_id, max_chunks=5)
+    def generate_questions(
+        self,
+        session_id: str,
+        question_type: str,
+        count: int,
+        weaknesses: Optional[List[dict]] = None,
+    ) -> dict:
+        context = self.get_generation_context(session_id, max_chunks=5, weaknesses=weaknesses)
         if not context:
             raise ValueError("No PDF content available for this session.")
 
@@ -161,33 +199,43 @@ class LangChainGroqManager:
         if question_type == "mcq":
             schema_instruction = (
                 'Return JSON with key "mcqs" containing an array of '
-                f'{count} objects: {{"question", "options": [4 strings], "correct": "A|B|C|D", "explanation"}}.'
+                f'{count} objects: {{"question", "topic" (2-4 words), '
+                '"options": [4 plain strings without A/B/C/D prefix], '
+                '"correct": "A|B|C|D", "explanation"}}.'
             )
         elif question_type == "short":
             schema_instruction = (
                 'Return JSON with key "short_questions" containing an array of '
-                f'{count} objects: {{"question", "correct", "explanation"}}.'
+                f'{count} objects: {{"question", "topic" (2-4 words), "correct", "explanation"}}.'
             )
         elif question_type == "long":
             schema_instruction = (
                 'Return JSON with key "long_questions" containing an array of '
-                f'{count} objects: {{"question", "correct", "explanation"}}.'
+                f'{count} objects: {{"question", "topic" (2-4 words), "correct", "explanation"}}.'
             )
         else:
             raise ValueError("Invalid question_type. Use 'mcq', 'short', or 'long'.")
+
+        weak_hint = self.format_weakness_hint(weaknesses)
+        weak_line = (
+            f"\nStudent's current weak topics (include targeted practice on these): {weak_hint}."
+            if weak_hint
+            else ""
+        )
 
         prompt = ChatPromptTemplate.from_messages([
             (
                 "system",
                 "You are an expert educational assessment designer. "
                 "Generate accurate questions strictly grounded in the provided document excerpts. "
-                "Respond with valid JSON only.\n\n{schema_instruction}",
+                "Respond with valid JSON only.\n\n{schema_instruction}{weak_line}",
             ),
             ("human", "Excerpts:\n{context}\n\nGenerate {count} {question_type} questions."),
         ])
 
         raw_output = (prompt | llm | StrOutputParser()).invoke({
             "schema_instruction": schema_instruction,
+            "weak_line": weak_line,
             "context": context,
             "count": count,
             "question_type": question_type,
@@ -248,15 +296,42 @@ class LangChainGroqManager:
             "explanation": parsed.get("explanation", "No explanation provided."),
         }
 
-    def chat(self, session_id: str, user_prompt: str) -> str:
-        context = self.retrieve_relevant_context(session_id, user_prompt, top_k=4)
+    def chat(
+        self,
+        session_id: str,
+        user_prompt: str,
+        weaknesses: Optional[List[dict]] = None,
+    ) -> dict:
+        weak_hint = self.format_weakness_hint(weaknesses)
+        retrieval_query = user_prompt
+        if weak_hint and len(user_prompt.split()) <= 8:
+            retrieval_query = f"{user_prompt} {' '.join(w.get('topic', '') for w in (weaknesses or [])[:3])}"
+
+        context = self.retrieve_relevant_context(session_id, retrieval_query, top_k=4)
         llm = self._get_llm(temperature=0.5, json_mode=False)
         history = self.get_session_history(session_id)
 
+        user_turn = (len(history) // 2) + 1
+        recommend_quiz = bool(context) and (user_turn % 3 == 0 or (bool(weaknesses) and user_turn % 2 == 0))
+        recommended_type = "mcq" if (user_turn % 2 == 0 or not weaknesses) else "short"
+
         system_msg = (
-            "You are QuizzAI, a helpful and concise study assistant. "
-            "Answer based on the retrieved PDF excerpts when relevant."
+            "You are QuizzAI, a smart, encouraging study tutor. "
+            "Format answers cleanly using Markdown headings, bullet lists, and bold key terms "
+            "(never emit raw HTML like <br> inside tables; use bullet lists instead of dense tables). "
+            "Ground answers in the retrieved PDF excerpts when relevant."
         )
+        if weak_hint:
+            system_msg += (
+                f"\n\nStudent's current weak topics: {weak_hint}. "
+                "When explaining related ideas, clarify these weak areas concisely."
+            )
+        if recommend_quiz:
+            focus_note = f" focusing on {weaknesses[0]['topic']}" if weaknesses else ""
+            system_msg += (
+                f"\n\nAt the end of your reply, add a short 1-sentence recommendation inviting "
+                f"the student to test themselves with a quick {recommended_type.upper()} quiz{focus_note}."
+            )
         if context:
             system_msg += f"\n\nRelevant PDF Excerpts:\n{context}"
 
@@ -272,7 +347,11 @@ class LangChainGroqManager:
         })
         history.append(HumanMessage(content=user_prompt))
         history.append(AIMessage(content=response))
-        return response
+        return {
+            "answer": response,
+            "recommend_quiz": recommend_quiz,
+            "recommended_type": recommended_type if recommend_quiz else None,
+        }
 
     def clean_session(self, session_id: str) -> bool:
         self.histories.pop(session_id, None)
