@@ -156,6 +156,12 @@
             class="tab-btn px-5 py-2.5 rounded-t-lg text-sm font-medium transition-all cursor-pointer">
             Long
           </button>
+          <button type="button" data-tab="remember"
+            class="tab-btn px-5 py-2.5 rounded-t-lg text-sm font-medium transition-all cursor-pointer flex items-center gap-1.5 shrink-0">
+            <span>Remeber</span>
+            <span id="rememberBadge"
+              class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40">0</span>
+          </button>
         </div>
 
         <!-- Active Weaknesses / Focus Topics Bar -->
@@ -329,6 +335,37 @@
             </button>
           </div>
         </div>
+
+        <!-- Remeber Tab (Topics & Explanations for Missed Quiz Questions) -->
+        <div id="remembersection" class="flex-1 min-h-0 flex flex-col p-4 space-y-3 hidden">
+          <div class="shrink-0 flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm font-bold text-amber-300">Topics to Remeber</h3>
+              <p class="text-xs text-gray-400">
+                Missed and partial-credit questions from MCQs, Short, and Long quizzes with explanations.
+              </p>
+            </div>
+            <span id="rememberCountLabel" class="text-xs text-gray-400"></span>
+          </div>
+
+          <div id="rememberTopicFilters" class="hidden shrink-0 flex items-center gap-2 overflow-x-auto pb-1"></div>
+
+          <div id="rememberWrapper"
+            class="flex-1 min-h-0 overflow-y-auto rounded-xl bg-gray-900/40 p-3 flex justify-center items-center scroll">
+            <div id="welcomeremember" class="flex flex-col items-center justify-center text-center py-8 max-w-md">
+              <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mb-3 text-amber-300 text-xl">
+                ★
+              </div>
+              <h2 class="text-xl lg:text-2xl font-bold mb-2 text-amber-300">
+                Nothing to Review Yet
+              </h2>
+              <p class="text-sm text-gray-400">
+                Any topic you miss or get partial credit on in MCQs, Short, or Long quizzes will be saved here automatically with its explanation.
+              </p>
+            </div>
+            <div id="rememberList" class="hidden w-full space-y-4"></div>
+          </div>
+        </div>
       </section>
     </div>
   </main>
@@ -475,6 +512,14 @@
     const longWrapper = document.getElementById("longWrapper");
     const welcomelong = document.getElementById("welcomelong");
     const chatmesslong = document.getElementById("chatmesslong");
+
+    const rememberBadge = document.getElementById("rememberBadge");
+    const rememberCountLabel = document.getElementById("rememberCountLabel");
+    const rememberTopicFilters = document.getElementById("rememberTopicFilters");
+    const rememberWrapper = document.getElementById("rememberWrapper");
+    const welcomeremember = document.getElementById("welcomeremember");
+    const rememberList = document.getElementById("rememberList");
+    let selectedRememberTopic = "all";
 
     // ==================== HELPERS ====================
     function escapeHtml(value) {
@@ -877,6 +922,11 @@
       longWrapper.classList.add("flex", "justify-center", "items-center");
       welcomelong.classList.remove("hidden");
       chatmesslong.classList.add("hidden");
+
+      rememberTopicFilters.classList.add("hidden");
+      rememberWrapper.classList.add("flex", "justify-center", "items-center");
+      welcomeremember.classList.remove("hidden");
+      rememberList.classList.add("hidden");
     }
 
     function loadChat() {
@@ -938,6 +988,7 @@
       renderQuizSection("mcq");
       renderQuizSection("short");
       renderQuizSection("long");
+      renderRememberTab();
     }
 
     // ==================== TABS ====================
@@ -957,6 +1008,7 @@
         mcq: document.getElementById("Mcqssection"),
         short: document.getElementById("shortsection"),
         long: document.getElementById("longsection"),
+        remember: document.getElementById("remembersection"),
       };
 
       Object.entries(workspaces).forEach(([key, el]) => {
@@ -1679,6 +1731,7 @@
             mcq.user_answer = optionLetter;
             mcq.is_correct = isCorrect ? "correct" : "not_correct";
             saveToStorage();
+            renderRememberTab();
 
             if (isCorrect) {
               const jsConfetti = new JSConfetti();
@@ -1961,6 +2014,7 @@
               renderWeaknessBar();
             }
             saveToStorage();
+            renderRememberTab();
 
             if (status === "correct" || data.is_correct === true) {
               const jsConfetti = new JSConfetti();
@@ -1983,6 +2037,229 @@
         block.appendChild(answerBox);
         card.appendChild(block);
         container.appendChild(card);
+      });
+    }
+
+    // ==================== REMEBER TAB (WRONG-ANSWER NOTES) ====================
+    function collectRememberItems(activeChat) {
+      if (!activeChat) return [];
+      const collected = [];
+      const sources = [
+        { list: activeChat.mcqs || [], type: "mcq", label: "MCQ" },
+        { list: activeChat.short_questions || [], type: "short", label: "Short" },
+        { list: activeChat.long_questions || [], type: "long", label: "Long" },
+      ];
+
+      sources.forEach(({ list, type, label }) => {
+        list.forEach((q) => {
+          if (!q.user_answer) return;
+          const st = String(q.is_correct || "").toLowerCase();
+          if (st !== "not_correct" && st !== "partial") return;
+
+          let userDisplay = q.user_answer;
+          let correctDisplay = q.correct || "";
+          if (type === "mcq") {
+            const opts = Array.isArray(q.options)
+              ? q.options
+              : q.options
+                ? Object.values(q.options)
+                : [];
+            const userIdx = String(q.user_answer).trim().toUpperCase().charCodeAt(0) - 65;
+            const correctLetter = normalizeCorrectLetter(q.correct, opts);
+            const correctIdx = correctLetter.charCodeAt(0) - 65;
+            if (userIdx >= 0 && userIdx < opts.length) {
+              const cleanU = String(opts[userIdx]).replace(/^[A-Da-d][).:\-]\s*/, "");
+              userDisplay = `${String.fromCharCode(65 + userIdx)}. ${cleanU}`;
+            }
+            if (correctIdx >= 0 && correctIdx < opts.length) {
+              const cleanC = String(opts[correctIdx]).replace(/^[A-Da-d][).:\-]\s*/, "");
+              correctDisplay = `${correctLetter}. ${cleanC}`;
+            }
+          }
+
+          collected.push({
+            id: q.id,
+            type,
+            typeLabel: label,
+            topic: q.topic || "General Concept",
+            difficulty: q.difficulty || "",
+            date: q.date || getTodayDateStr(),
+            source_pages: q.source_pages || [],
+            question: q.question || "",
+            userDisplay,
+            correctDisplay,
+            status: st,
+            score: q.score,
+            explanation: q.explanation || "",
+            feedback: q.feedback || "",
+            missing_concepts: q.missing_concepts || [],
+            incorrect_concepts: q.incorrect_concepts || [],
+            suggested_improvements: q.suggested_improvements || "",
+          });
+        });
+      });
+
+      // Most recent dates first
+      collected.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      return collected;
+    }
+
+    function renderRememberTab() {
+      const activeChat = currentChatIndex >= 0 ? chats[currentChatIndex] : null;
+      const items = collectRememberItems(activeChat);
+
+      if (items.length > 0) {
+        rememberBadge.textContent = String(items.length);
+        rememberBadge.classList.remove("hidden");
+        rememberCountLabel.textContent = `${items.length} item${items.length === 1 ? "" : "s"} saved`;
+      } else {
+        rememberBadge.classList.add("hidden");
+        rememberCountLabel.textContent = "";
+      }
+
+      rememberList.innerHTML = "";
+      rememberTopicFilters.innerHTML = "";
+
+      if (items.length === 0) {
+        rememberTopicFilters.classList.add("hidden");
+        rememberWrapper.classList.add("flex", "justify-center", "items-center");
+        welcomeremember.classList.remove("hidden");
+        rememberList.classList.add("hidden");
+        return;
+      }
+
+      // Build topic filter pills
+      const topicCounts = new Map();
+      items.forEach((it) => {
+        topicCounts.set(it.topic, (topicCounts.get(it.topic) || 0) + 1);
+      });
+
+      if (selectedRememberTopic !== "all" && !topicCounts.has(selectedRememberTopic)) {
+        selectedRememberTopic = "all";
+      }
+
+      rememberTopicFilters.classList.remove("hidden");
+      const makeTopicPill = (key, label) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const active = selectedRememberTopic === key;
+        btn.className = `shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${active
+            ? "bg-amber-500/30 border-amber-400 text-amber-100"
+            : "bg-gray-900/70 border-gray-700 text-gray-300 hover:border-amber-400/60"
+          }`;
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          selectedRememberTopic = key;
+          renderRememberTab();
+        });
+        return btn;
+      };
+
+      rememberTopicFilters.appendChild(makeTopicPill("all", `All Topics (${items.length})`));
+      topicCounts.forEach((cnt, topic) => {
+        rememberTopicFilters.appendChild(makeTopicPill(topic, `${topic} (${cnt})`));
+      });
+
+      const filtered =
+        selectedRememberTopic === "all"
+          ? items
+          : items.filter((it) => it.topic === selectedRememberTopic);
+
+      rememberWrapper.classList.remove("flex", "justify-center", "items-center");
+      welcomeremember.classList.add("hidden");
+      rememberList.classList.remove("hidden");
+
+      filtered.forEach((item) => {
+        const card = document.createElement("div");
+        const isPartial = item.status === "partial";
+        card.className = `p-4 rounded-xl bg-gray-800/70 border ${isPartial ? "border-amber-500/50" : "border-red-500/45"
+          } text-sm text-gray-200 space-y-3`;
+
+        const topRow = document.createElement("div");
+        topRow.className = "flex items-center justify-between gap-2 flex-wrap";
+
+        const badgesLeft = document.createElement("div");
+        badgesLeft.className = "flex items-center gap-1.5 flex-wrap";
+
+        const topicBadge = document.createElement("span");
+        topicBadge.className =
+          "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 border border-amber-400/40 text-amber-200";
+        topicBadge.textContent = item.topic;
+        badgesLeft.appendChild(topicBadge);
+
+        const typeBadge = document.createElement("span");
+        typeBadge.className =
+          "px-2 py-0.5 rounded-full text-[11px] bg-purple-500/15 border border-purple-400/30 text-purple-200";
+        typeBadge.textContent = item.difficulty ? `${item.typeLabel} · ${item.difficulty}` : item.typeLabel;
+        badgesLeft.appendChild(typeBadge);
+
+        const statusBadge = document.createElement("span");
+        statusBadge.className = isPartial
+          ? "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300"
+          : "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/20 text-red-300";
+        statusBadge.textContent = isPartial
+          ? `◐ Partial${typeof item.score === "number" ? ` (${item.score}/100)` : ""}`
+          : `✗ Missed${typeof item.score === "number" ? ` (${item.score}/100)` : ""}`;
+        badgesLeft.appendChild(statusBadge);
+
+        const metaRight = document.createElement("span");
+        metaRight.className = "text-[11px] text-gray-400";
+        const pageStr =
+          Array.isArray(item.source_pages) && item.source_pages.length
+            ? `p.${item.source_pages.join(",")} · `
+            : "";
+        metaRight.textContent = `${pageStr}${formatDateLabel(item.date)}`;
+
+        topRow.appendChild(badgesLeft);
+        topRow.appendChild(metaRight);
+        card.appendChild(topRow);
+
+        const qEl = document.createElement("p");
+        qEl.className = "font-semibold text-white leading-relaxed";
+        qEl.textContent = item.question;
+        card.appendChild(qEl);
+
+        const compareGrid = document.createElement("div");
+        compareGrid.className = "grid grid-cols-1 gap-2 text-xs";
+
+        const yourAnsBox = document.createElement("div");
+        yourAnsBox.className = "p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-200";
+        yourAnsBox.innerHTML = `<strong class="text-red-300">Your Answer:</strong> ${escapeHtml(item.userDisplay)}`;
+        compareGrid.appendChild(yourAnsBox);
+
+        if (item.correctDisplay) {
+          const correctAnsBox = document.createElement("div");
+          correctAnsBox.className =
+            "p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-200";
+          correctAnsBox.innerHTML = `<strong class="text-emerald-300">Correct Answer:</strong> ${escapeHtml(
+            item.correctDisplay
+          )}`;
+          compareGrid.appendChild(correctAnsBox);
+        }
+        card.appendChild(compareGrid);
+
+        const expBox = document.createElement("div");
+        expBox.className =
+          "p-3 rounded-lg bg-gray-900/80 border border-gray-700 text-xs text-gray-200 leading-relaxed space-y-1.5";
+        const mainExp = item.feedback || item.explanation || "Review this concept in your PDF.";
+        let expHtml = `<p><strong class="text-amber-300">Explanation to Remember:</strong> ${escapeHtml(mainExp)}</p>`;
+        if (item.type !== "mcq" && item.explanation && item.feedback && item.explanation !== item.feedback) {
+          expHtml += `<p class="text-gray-300"><strong>Key Points:</strong> ${escapeHtml(item.explanation)}</p>`;
+        }
+        if (Array.isArray(item.missing_concepts) && item.missing_concepts.length) {
+          expHtml += `<p class="text-amber-200"><strong>Missing Concepts:</strong> ${escapeHtml(
+            item.missing_concepts.join(", ")
+          )}</p>`;
+        }
+        if (item.suggested_improvements) {
+          expHtml += `<p class="text-purple-200"><strong>How to Improve:</strong> ${escapeHtml(
+            item.suggested_improvements
+          )}</p>`;
+        }
+        expBox.innerHTML = expHtml;
+        card.appendChild(expBox);
+
+        rememberList.appendChild(card);
       });
     }
 
